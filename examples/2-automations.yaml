@@ -1,6 +1,6 @@
 # ======================================================================
 #  Hestia Flow Card - what to add to your  automations.yaml
-#  Version v0.0.1 - made by Mouxritsa together with Claude (first attempt)
+#  Version v0.0.3 - made by Mouxritsa together with Claude
 # ======================================================================
 #  Replace every  YOUR_...  with the entity of YOUR installation.
 #  Paste the two automations below at the END of automations.yaml
@@ -28,9 +28,10 @@
   variables:
     # ---------- numbers you can change (see docs/COMPENSATION.md) ----------
     on_margin: 2        # start when supply is this many °C below the target
-    off_return_margin: 8   # stop when the RETURN water reaches (target minus this many °C)
+    # stop when the RETURN water reaches (target minus this many °C). Changed from the card (helper input_number.hestia_off_margin); 8 if the helper is missing
+    off_return_margin: "{{ states('input_number.hestia_off_margin') | float(8) }}"
     safety_margin: 10   # stop at once if supply is this many °C ABOVE the target
-    hard_limit: 80      # stop at once above this supply temperature (°C)
+    hard_limit: 75      # stop at once above this supply temperature (°C)
     min_on: 600         # the boiler stays on at least this many seconds
     min_off: 300        # the boiler stays off at least this many seconds
     # ------------------------------------------------------------------------

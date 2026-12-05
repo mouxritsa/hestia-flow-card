@@ -1,0 +1,118 @@
+# ======================================================================
+#  Hestia Flow Card - LEVEL 4: UNDERFLOOR HEATING
+#  Version v0.0.3 - made by Mouxritsa together with Claude
+# ======================================================================
+#  !!!  READ THIS FIRST  !!!
+#  Use this file ONLY if you have underfloor heating AND a 3-WAY MIXING VALVE
+#  (with a safety thermostat that stops the underfloor pump when the water is too hot).
+#
+#  The underfloor numbers (about 30-40 °C) are for the water that reaches the FLOOR,
+#  not for the boiler. The mixing valve cools the boiler water down before the floor.
+#  The boiler itself must never run with water colder than its own minimum.
+#  Water that is too hot can damage the floor. The numbers below are TEST VALUES,
+#  NOT TESTED IN A REAL HOUSE. Ask your floor installer for the right maximum.
+#
+#  You need levels 2 (and 3) working first: 1-configuration.yaml and 2-automations.yaml.
+#
+#  WHAT TO DO:
+#   A) Add the helpers of step A below to your configuration.yaml (under the existing
+#      input_boolean: and input_number: keys - each key may appear only ONCE in the file).
+#   B) In your template: section REPLACE the sensor "Hestia Target Temperature" of
+#      1-configuration.yaml with the one in step B (same name, it now knows both curves).
+#   C) In the card add:  has_underfloor: true   and
+#      underfloor_entity: input_boolean.hestia_underfloor
+#      (the card then shows the underfloor button and the underfloor curve).
+#   D) Set the starting values once on the card (or in Settings > Devices > Helpers):
+#      base 40, slope 0.8, shift 1.0, minimum 30, maximum 40.
+# ======================================================================
+
+# ---- A) Helpers ----
+input_boolean:
+  # Remembers which circuit is open. ON = underfloor, OFF = radiators.
+  hestia_underfloor:
+    name: Boiler underfloor selected
+    icon: mdi:heating-coil
+
+input_number:
+  hestia_uf_base:
+    name: Hestia underfloor - base
+    min: 25
+    max: 50
+    step: 1
+    unit_of_measurement: "°C"
+    mode: box
+  hestia_uf_slope:
+    name: Hestia underfloor - slope
+    min: 0
+    max: 2
+    step: 0.1
+    mode: box
+  hestia_uf_shift:
+    name: Hestia underfloor - shift
+    min: 0
+    max: 3
+    step: 0.5
+    mode: box
+  hestia_uf_min:
+    name: Hestia underfloor - minimum water
+    min: 25
+    max: 40
+    step: 1
+    unit_of_measurement: "°C"
+    mode: box
+  hestia_uf_max:
+    name: Hestia underfloor - maximum water
+    min: 30
+    max: 45
+    step: 1
+    unit_of_measurement: "°C"
+    mode: box
+
+# ---- B) The sensor "Hestia Target Temperature" WITH both curves ----
+#  REPLACE the sensor of the same name in 1-configuration.yaml (do not keep both).
+template:
+  - sensor:
+      - name: "Hestia Target Temperature"
+        unique_id: hestia_target_temperature
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state: >
+          {# ================= RADIATOR curve ================= #}
+          {% set base      = states('input_number.hestia_rad_base')  | float(75)   %}
+          {% set slope     = states('input_number.hestia_rad_slope') | float(2.0)  %}
+          {% set shift     = states('input_number.hestia_rad_shift') | float(3.0)  %}
+          {% set min_water = states('input_number.hestia_rad_min')   | float(55)   %}
+          {% set max_water = states('input_number.hestia_rad_max')   | float(70)   %}
+          {# ============ UNDERFLOOR curve - TEST VALUES, NOT TESTED IN A REAL HOUSE ============ #}
+          {% set base_uf   = states('input_number.hestia_uf_base')   | float(40)   %}
+          {% set slope_uf  = states('input_number.hestia_uf_slope')  | float(0.8)  %}
+          {% set shift_uf  = states('input_number.hestia_uf_shift')  | float(1.0)  %}
+          {% set min_uf    = states('input_number.hestia_uf_min')    | float(30)   %}
+          {% set max_uf    = states('input_number.hestia_uf_max')    | float(40)   %}  {# NEVER ask for more than this. Ask your floor installer for the right value #}
+          {# =================================== common =================================== #}
+          {% set cutoff    = states('input_number.hestia_cutoff')    | float(22.0) %}
+          {% set underfloor_only = false %}  {# true ONLY if you have underfloor heating and NO radiators #}
+          {# { put your outdoor temperature sensor here } #}
+          {% set t_out = states('sensor.YOUR_OUTDOOR_TEMPERATURE') | float(15) %}
+          {# { put your room thermostat (climate) here } #}
+          {% set t_set = state_attr('climate.YOUR_ROOM_THERMOSTAT', 'temperature') | float(21.0) %}
+          {% set uf = underfloor_only or is_state('input_boolean.hestia_underfloor', 'on') %}
+          {% set b   = base_uf  if uf else base      %}
+          {% set sl  = slope_uf if uf else slope     %}
+          {% set sh  = shift_uf if uf else shift     %}
+          {% set lo  = min_uf   if uf else min_water %}
+          {% set hi  = max_uf   if uf else max_water %}
+          {% set target = (b - (t_out * sl)) + ((t_set - 21.0) * sh) %}
+          {% if is_state('input_boolean.hestia_turbo', 'on') %}
+            {{ max_water }}
+          {% elif is_state('binary_sensor.hestia_heating_demand', 'off') %}
+            0
+          {% elif t_out >= cutoff %}
+            0
+          {% elif target > hi %}
+            {{ hi }}
+          {% elif target < lo %}
+            {{ lo }}
+          {% else %}
+            {{ target | round(1) }}
+          {% endif %}

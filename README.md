@@ -1,14 +1,23 @@
 # Hestia Flow Card
 
-**Version v0.0.2** · A full-screen, animated flow card for a **heating boiler** in Home Assistant.
+**Version v0.0.3** · A full-screen, animated flow card for a **heating boiler** in Home Assistant.
 
 <p align="center">
-  <img src="docs/preview-heating.gif" alt="Heating: boiler burning, hot water going to the radiators" width="48%">
-  <img src="docs/preview-turbo.gif" alt="Turbo: hot-water tank, radiators and underfloor heating" width="48%">
+  <img src="docs/preview-heating.gif" alt="Heating: boiler burning, hot water going to the radiators, compensation panel" width="48%">
+  <img src="docs/preview-turbo.gif" alt="Turbo: the valve turns to the hot-water tank" width="48%">
 </p>
 
 <p align="center">
-  <img src="docs/preview-weather.gif" alt="Animated weather in the outdoor temperature box" width="52%">
+  <img src="docs/preview-weather.gif" alt="Animated weather at the top of the card" width="34%">
+</p>
+
+<p align="center">
+  <img src="docs/preview-compensation.png" alt="Compensation panel: heating curve, + / - buttons and the return margin" width="80%">
+</p>
+
+<p align="center">
+  <img src="docs/preview-minimal.png" alt="Level 1: only a thermostat and 3 temperature sensors" width="48%">
+  <img src="docs/preview-editor.png" alt="The visual editor has 4 groups, one for each level" width="40%">
 </p>
 
 > ### ⚠️ This is my first attempt
@@ -25,16 +34,20 @@
 1. [What it does](#what-it-does)
 2. [Important: the card is graphic only](#important-the-card-is-graphic-only)
 3. [Safety - please read](#safety---please-read)
-4. [What you need before you start](#what-you-need-before-you-start)
-5. [Installation](#installation)
-6. [Set up the card](#set-up-the-card)
-7. [What to add to Home Assistant (configuration.yaml and automations.yaml)](#what-to-add-to-home-assistant)
-8. [All options of the card](#all-options-of-the-card)
-9. [How the card behaves](#how-the-card-behaves)
-10. [Weather](#weather)
-11. [Troubleshooting](#troubleshooting)
-12. [Changelog](#changelog)
-13. [Credits and license](#credits-and-license)
+4. [What do I need? Start small (4 levels)](#what-do-i-need-start-small)
+5. [What you need before you start](#what-you-need-before-you-start)
+6. [Installation](#installation)
+7. [Set up the card](#set-up-the-card)
+8. [What to add to Home Assistant (configuration.yaml and automations.yaml)](#what-to-add-to-home-assistant)
+9. [All options of the card](#all-options-of-the-card)
+10. [How the card behaves](#how-the-card-behaves)
+11. [Compensation panel](#compensation-panel)
+12. [Weather](#weather)
+13. [ESP32 controller (optional)](#esp32-controller-optional)
+14. [Troubleshooting](#troubleshooting)
+15. [Changelog](#changelog)
+16. [Support](#support)
+17. [Credits and license](#credits-and-license)
 
 ---
 
@@ -43,16 +56,18 @@
 The card draws your boiler room as a live picture:
 
 - **The boiler** with a flame, the **supply** (outlet) and **return** (inlet) water temperatures and, optionally, the temperature of the boiler body.
-- The **outdoor temperature**, with the **current weather** drawn as a small **animated picture** (sun, clouds, rain, snow, fog, wind, thunderstorm, moon at night). The weather is found **automatically for your location** - see [Weather](#weather).
+- The **outdoor temperature** and, in the middle at the top, the **current weather** as a **free animated picture** (sun, clouds, rain, snow, fog, wind, thunderstorm, moon at night). The weather is found **automatically for your location** - see [Weather](#weather).
+- A **compensation panel**: the heating curve drawn live, with **+ / -** buttons to change it from the card, and a **return margin** (0-10 °C) that tells you in degrees when the boiler switches off (for example `62 - 8 = 54 °C`) - see [Compensation panel](#compensation-panel).
 - The **pipes** with moving water: red when hot water goes out, blue when it comes back.
 - The **circulator pump**, which is drawn spinning only when the supply water is hot enough.
 - Optional: **radiators**, a **hot-water tank**, **underfloor heating**, and one or two **3-way valves** (real or virtual).
 - Two **+ / -** buttons for your **room thermostat** (steps of 0.5 °C).
-- Buttons to choose where the hot water goes: **radiators** or **underfloor heating**.
+- Buttons to choose where the hot water goes: **radiators** or **underfloor heating**. While **Turbo** is on, the **BOILER** button shows the valve open and the radiators show it closed; when Turbo ends the valve goes back.
 - A **Turbo** button (with an "are you sure?" question) for heating the hot-water tank.
-- Your own name in **neon letters** (you can type any text, or hide it).
+- Your own name in **neon letters** (you can type any text, or switch it off completely).
 - **3 languages** - Greek, English, German. It follows the language of your Home Assistant automatically.
-- A **visual editor**: you fill in the entities in a form, no YAML is needed.
+- A **visual editor** with **4 groups, one for each level**: you fill in the entities in a form, no YAML is needed.
+- **Start small:** a room thermostat and 3 temperature sensors are enough to see your boiler. Relays, 3-way valves and underfloor heating are added step by step - see [What do I need?](#what-do-i-need-start-small).
 
 Every part is **optional**: if you have no hot-water tank or no underfloor heating, you simply turn that part off and it is not drawn.
 
@@ -70,9 +85,23 @@ The 3-way valves in the picture are **virtual** by default (just a drawing). If 
 This is a hobby project, made for my own house and shared "as is", **without any warranty** (see the [LICENSE](LICENSE)). You use it at your own risk.
 
 - **A card and an automation are not a safety device.** Your boiler must always have its own safety equipment (safety thermostat, pressure valve, etc.). Wiring relays to a boiler should be done by a qualified person.
-- **Underfloor heating and hot water:** underfloor heating is normally limited to about 40 °C. Water at 60 °C in the floor can damage it. The card refuses to switch to underfloor heating when the supply water is above `underfloor_max_temp` (default 40 °C), **but this is only a software help**. The real protection must be **hardware**: a mixing valve and a safety thermostat on the underfloor circuit.
+- ⚠️ **Underfloor heating needs a 3-way mixing valve.** The underfloor curve (30-40 °C) is for the water that reaches the floor, not for the boiler, which must keep its own minimum temperature. Underfloor heating is normally limited to about 40 °C. Water at 60 °C in the floor can damage it. The card refuses to switch to underfloor heating when the supply water is above `underfloor_max_temp` (default 40 °C), **but this is only a software help**. The real protection must be **hardware**: a mixing valve and a safety thermostat on the underfloor circuit.
 - **Simple (non-condensing) oil or gas boilers** can be damaged when the **return water is too cold** (below about 45-50 °C), because acid forms inside the boiler. Check the manual or the plate of your boiler for its minimum return temperature. This is why the compensation example asks for at least 55 °C when it heats. Read [`docs/COMPENSATION.md`](docs/COMPENSATION.md).
 - **Turbo** (relay 7, wired in parallel with the thermostat) forces the boiler to burn without asking the thermostat. The example automation allows Turbo only when the house is not asking for heat, and stops it above 70 °C, when the sensor is lost, and after 60 minutes. Do not remove these safety stops.
+
+## What do I need? Start small
+
+You do **not** need 3-way valves, and you can start without relays. Pick your level:
+
+| Level | What you have | What the card gives you | Files |
+|---|---|---|---|
+| **1 - Only look** | a Wi-Fi room thermostat (`climate`) + 3 temperature sensors (boiler supply, boiler return, outdoor) | the picture of the boiler, live temperatures, the weather and the heating demand. No water target, no compensation panel, no relay plates. | [`4-minimal-card.yaml`](examples/4-minimal-card.yaml) |
+| **2 - Compensation (radiators)** | + a relay (switch) in series with the room thermostat | the **compensation**: heating curve, the panel with **+ / -** buttons, and the example automation that stops the boiler by the **return temperature**. The relay is what makes the compensation work. | `1-configuration.yaml`, `2-automations.yaml`, `3-dashboard-card.yaml` |
+| **3 - Turbo and tank** | + a relay for Turbo, a hot-water tank, real 3-way valves | Turbo button, tank and valves in the picture | same files |
+| **4 - Underfloor heating** | + underfloor heating **and a 3-way mixing valve** with a safety thermostat | the underfloor button, its own heating curve and its own helpers. **Separate from the other levels**, because the water must be much cooler and the floor can be damaged. Not tested in a real house. | [`5-underfloor.yaml`](examples/5-underfloor.yaml) |
+
+The compensation needs the relay: without it nothing can stop the boiler, so the card does not show the compensation panel at level 1.
+Levels 1-3 contain **nothing** about underfloor heating in their files. If you do not have underfloor heating, ignore level 4 completely.
 
 ## What you need before you start
 
@@ -84,10 +113,12 @@ You need these in Home Assistant. Entities marked **Optional** can be left out i
 | Return (inlet) temperature sensor of the boiler | the blue pipe, and the "warm water came back" rule | **Yes** (strongly recommended) |
 | Outdoor temperature sensor | outdoor panel and compensation | **Yes** |
 | A room thermostat (`climate` entity) | + / - buttons, and the heating-demand sensor of the examples is made from it | **Yes** (the example demand sensor needs it) |
-| A heating-demand `binary_sensor` | tells the card the house wants heat | **Yes** for the water animation (an example is in `examples/1-configuration.yaml`) |
+| A heating-demand `binary_sensor` | tells the card the house wants heat | Optional: without it the card works the demand out from your room thermostat (an example sensor is in `examples/1-configuration.yaml`) |
 | A switch (relay) that lets the boiler burn ("relay 6") | shows if the boiler is allowed to burn | Optional |
 | A switch (relay) for Turbo ("relay 7") and an `input_boolean` for the Turbo button | Turbo | Optional |
 | A boiler body temperature sensor | shown on the boiler | Optional |
+
+The author uses an ESP32 with relays and DS18B20 sensors. The code and the Home Assistant entries are in [`esp32/`](esp32/README.md) - optional, any other hardware that gives the same entities works too.
 
 Your sensors can have any names. In this guide, **`{ put your ... here }`** or **`YOUR_...`** always means "the entity of YOUR installation".
 
@@ -127,8 +158,10 @@ When you later replace the file with a newer one, change `?v=1` to `?v=2` (then 
 
 1. Make a dashboard view, and for a **full-screen** look set its type to **Panel (1 card)** (edit the view → *View type*).
 2. Click **Add card** → search for **Hestia Flow Card**.
-3. Fill in the form. The labels are in your language. Choose the entities of your installation and tick what you have (radiators, hot-water tank, underfloor heating, 3-way valves).
+3. Fill in the form. The labels are in your language. The form has **4 groups, one for each level** (see "What do I need?"): open only the groups you need. Level 4 (underfloor) is closed by default. Choose the entities of your installation and tick what you have (radiators, hot-water tank, underfloor heating, 3-way valves).
 4. Save.
+
+<p align="center"><img src="docs/preview-editor.png" alt="The visual editor with its 4 groups" width="60%"></p>
 
 If you prefer YAML, a full example with `YOUR_...` placeholders is in [`examples/3-dashboard-card.yaml`](examples/3-dashboard-card.yaml).
 
@@ -138,7 +171,7 @@ The card needs a few helper entities and automations to work well. They are expl
 
 | File | What you add | Example file |
 |---|---|---|
-| `configuration.yaml` | an `input_boolean` for the Turbo button, a `binary_sensor` "heating demand", and a `sensor` with the compensation target | [`examples/1-configuration.yaml`](examples/1-configuration.yaml) |
+| `configuration.yaml` | an `input_boolean` for the Turbo button, the **`input_number` helpers of the compensation** (new in v0.0.3), a `binary_sensor` "heating demand", and a `sensor` with the compensation target | [`examples/1-configuration.yaml`](examples/1-configuration.yaml) |
 | `automations.yaml` | the automation for the boiler relay (relay 6) and the automation for Turbo (relay 7) | [`examples/2-automations.yaml`](examples/2-automations.yaml) |
 
 In these files replace every `YOUR_...` with your own entity. After changing `configuration.yaml` do a full restart of Home Assistant (**Settings → System →** power icon at the top right **→ Restart Home Assistant**).
@@ -152,7 +185,8 @@ All entities are chosen from lists in the visual editor. In YAML the names are:
 | `name` | text | `Boiler` (in your language) | Title written on the boiler |
 | `outdoor_temp` | `sensor` | - | Outdoor temperature |
 | `weather_entity` | `weather` | automatic | Optional: the weather entity to draw. If you leave it empty the card uses the weather of **your home location** (see [Weather](#weather)) |
-| `show_weather` | true / false | `true` | `false` = never show the weather (a thermometer is drawn instead) |
+| `show_weather` | true / false | `true` | `false` = never show the weather |
+| `show_compensation` | true / false | `true` | `false` = never show the compensation panel. The panel also needs the `input_number` helpers, without them it is not drawn |
 | `supply_temp` | `sensor` | - | Boiler **supply / outlet** water temperature (the hot water leaving the boiler) |
 | `return_temp` | `sensor` | - | Boiler **return / inlet** water temperature (the water coming back) |
 | `boiler_temp` | `sensor` | - | Optional: temperature of the boiler body |
@@ -172,13 +206,14 @@ All entities are chosen from lists in the visual editor. In YAML the names are:
 | `underfloor_max_temp` | number (°C) | `40` | The highest supply water temperature that may go to the underfloor. Above it the underfloor button is blocked and shows a message |
 | `triodos_entity` | `binary_sensor`, `switch`, `input_boolean` or `sensor` | - | Optional: a real sensor of 3-way valve 1. **ON = radiators, OFF = hot-water tank**. Without it the valve is virtual |
 | `triodos_uf_entity` | `binary_sensor`, `switch`, `input_boolean` or `sensor` | - | Optional: a real sensor of 3-way valve 2. **ON = underfloor open**. Without it the valve is virtual |
-| `circulator_entity` | `switch`, `input_boolean` or `binary_sensor` | - | Optional: the real circulator pump. Without it the pump is drawn spinning when the supply water is **40 °C or more** (and stops below 38 °C) |
-| `neon_text` | text | `By Mouxritsa` | The neon text at the top. Write **your own name**. If you leave the field **empty** the neon text is hidden |
+| `circulator_entity` | `switch`, `input_boolean` or `binary_sensor` | - | Optional: the real circulator pump. Without it the pump is drawn spinning when the supply water is **40 °C or more** (and stops below 40 °C) |
+| `neon_text` | text | `By Mouxritsa` | The neon text at the top. Write **your own name** |
+| `show_neon_text` | true / false | `true` | `false` = **nothing** is written (no neon name at all). Use it if you do not want a name; if you only clear `neon_text` in the editor, the default `By Mouxritsa` comes back |
 
 ## How the card behaves
 
-- **Water flow animation.** Hot water is drawn going to the radiators or the underfloor only when `demand_entity` is ON **and** the circulator is running. The water goes to the hot-water tank when Turbo is on.
-- **The circulator.** If you do not give `circulator_entity`, the picture assumes the usual boiler pump with its own 40 °C thermostat: it spins when the supply water reaches 40 °C and stops when it falls below 38 °C. Until then the pipes do not move, even if the flame is on.
+- **Water flow animation.** Hot water is drawn going to the radiators or the underfloor when the circulator is running (supply 40 °C or more): with heat demand, and also **without demand** while the boiler still holds hot water. The water goes to the hot-water tank when Turbo is on.
+- **The circulator.** If you do not give `circulator_entity`, the picture assumes the usual boiler pump with its own 40 °C thermostat: it spins when the supply water is 40 °C or more and stops below 40 °C. Below 40 °C the pipes do not move, even if the flame is on. If the water is hot and the house asks for nothing, the water is still drawn going round through the open valve: the pump pushes the leftover heat of the boiler to the radiators, and the radiators say **CIRCULATING · boiler heat**.
 - **The flame** is shown when the house asks for heat (and relay 6, if you set it, is ON), or when Turbo (relay 7) is ON.
 - **Only one heating circuit at a time.** If you have both radiators and underfloor heating, exactly one is open: radiators by default. Press the **underfloor** button and radiators close; press **radiators** and the underfloor closes. They are never both open and never both closed.
 - **Underfloor safety limit.** If the supply water is above `underfloor_max_temp` (40 °C by default), the underfloor button cannot be selected. Pressing it shows a message: *"Water is above the limit ... it cannot go to the underfloor heating"*. If the underfloor is open and the water goes above the limit, the picture goes back to the radiators (when you have radiators).
@@ -186,15 +221,46 @@ All entities are chosen from lists in the visual editor. In YAML the names are:
 - **Turbo button.** It toggles `turbo_entity`. Your automation (see `examples/2-automations.yaml`) then switches relay 7 and also protects you with the limits.
 - **Thermostat buttons.** They change the set temperature of `climate_entity` in 0.5 °C steps within the limits of that thermostat.
 
+## Compensation panel
+
+The compensation decides **how hot the boiler water must be** for the weather outside. Before v0.0.3 its numbers were inside a code file. Now you change them **from the card**, like on a heat pump: the panel under the boiler draws the **heating curve** (the orange dot is the outdoor temperature right now) and has **+ / -** buttons for:
+
+| Number | What it does |
+|---|---|
+| **Base** | Water temperature when it is 0 °C outside |
+| **Slope** | °C of water for every 1 °C colder outside |
+| **Shift** | °C of water for every 1 °C the room thermostat is above 21 °C |
+| **Minimum** | Never less water temperature than this when heating (protects a simple boiler) |
+| **Maximum** | Never more than this |
+| **Cut-off** | At or above this outdoor temperature no heating is requested |
+| **Return margin** | The boiler is switched **off** when the **return** water reaches *(target minus this number)*. With target 55 °C and margin 8 it stops at 47 °C; with margin 0 it stops only when the return reaches 55 °C. Range 0–10. Under it the card shows the result in degrees (e.g. `55 − 8 = 47 °C`). It needs the `hestia_off_margin` helper and the updated relay-6 automation (`examples/2-automations.yaml`) |
+
+Radiators and underfloor heating have **separate sets** of numbers; the card shows the set that is active (underfloor only at level 4, with `has_underfloor: true`).
+
+**How to switch it on (one time):**
+
+1. Add the `input_number` helpers and the new `Hestia Target Temperature` sensor from [`examples/1-configuration.yaml`](examples/1-configuration.yaml) (step 1b). If you already have `input_number:`, add the items under it - a YAML key may appear only once.
+2. Restart Home Assistant.
+3. **Set the starting values** (the helpers start at their minimum): on the card with **+ / -**, or in *Settings → Devices & services → Helpers*. Suggested for radiators: base 75, slope 2.0, shift 3.0, minimum 55, maximum 70, cut-off 22, return margin 8.
+4. Without the helpers the panel simply does not appear. `show_compensation: false` hides it.
+
+The new water target is used **immediately**, because the compensation sensor reads the helpers. See [`docs/COMPENSATION.md`](docs/COMPENSATION.md) for the details and the margins of relay 6.
+
+> The numbers are a starting point. Old boilers do not like a cold return: do not set the minimum below the value written on your boiler (if you do not know it, keep 55 °C).
+
 ## Weather
 
-The weather appears **inside the outdoor-temperature box** (top left) as a small animated picture, with its name below the temperature. The number is still **your own outdoor sensor** (`outdoor_temp`).
+The weather appears **in the middle at the top**, between the outdoor-temperature box and the thermostat box, as a **free animated picture** (no frame) with its name below. The temperature number stays **your own outdoor sensor** (`outdoor_temp`).
 
 - **Automatic for your region.** The card does not call any website and needs no key. It reads a `weather` entity of your Home Assistant. During the first setup Home Assistant normally creates one for **your home location** (for example `weather.home` or `weather.forecast_home`). The card uses `weather.home` if it exists, otherwise the first `weather` entity it finds. To change the location go to *Settings → System → General* in Home Assistant.
 - **Another weather source?** Choose it in the card editor (**Weather**) or write `weather_entity: weather.your_entity`.
 - **Night.** If the entity `sun.sun` exists (it does in a normal Home Assistant), the picture shows the **moon** after sunset.
-- **No weather entity?** Then nothing changes: the card shows the thermometer, exactly as in version 0.0.1. `show_weather: false` does the same.
+- **No weather entity?** Then no weather is drawn. `show_weather: false` does the same.
 - **Pictures:** sunny, clear night, partly cloudy, cloudy, rainy, heavy rain, snowy, sleet, fog, hail, thunderstorm, thunderstorm with rain, windy, windy and cloudy, exceptional. The names are in Greek, English or German like the rest of the card.
+
+## ESP32 controller (optional)
+
+The author uses an **ESP32** with relays and DS18B20 temperature sensors, connected to Home Assistant with MQTT. The code (in English) and the Home Assistant entries are in [`esp32/`](esp32/README.md). It has a **failsafe**: if the ESP32 cannot reach MQTT for 2 minutes, the boiler relay and the Turbo relay switch OFF. You do not need it - any other hardware that gives the same entities works too.
 
 ## Troubleshooting
 
@@ -204,7 +270,7 @@ The weather appears **inside the outdoor-temperature box** (top left) as a small
 | **404 when opening `/local/hestia-flow-card.js`** | The file is not in the right folder. It must be in `www` next to your `configuration.yaml`. Check the name is exactly `hestia-flow-card.js`. |
 | The card does not change after I replaced the file | The browser keeps the old copy. Change `?v=1` to `?v=2` in the resource, and press **Ctrl+F5**. (With HACS: press *Update* in HACS, then **Ctrl+F5**.) |
 | The card is loaded twice | You have the manual resource **and** the HACS one. Delete the manual `/local/...` resource. |
-| No water animation | Check that `demand_entity` is ON, that `supply_temp` is **40 °C or more**, or give your real `circulator_entity`. |
+| No water animation | Check that `supply_temp` is **40 °C or more** (below it the pump is drawn stopped), or give your real `circulator_entity`. With heat demand also check that `demand_entity` is ON. |
 | The underfloor button says "Water above limit" | The supply water is above `underfloor_max_temp`. This is on purpose. See [Safety](#safety---please-read). |
 | Turbo button is missing | You did not set `turbo_entity`. |
 | The boiler does not switch on or off | The card does not control it. Check the automation of relay 6 (`examples/2-automations.yaml`) and read [`docs/COMPENSATION.md`](docs/COMPENSATION.md). |
@@ -213,8 +279,24 @@ If you still have a problem, open an **Issue** and write: what you see, your Hom
 
 ## Changelog
 
-- **v0.0.2** - animated **weather** in the outdoor-temperature box, found automatically for your location (`weather_entity`, `show_weather`). Security fix: the card title and the neon text are now escaped before they are drawn.
+- **v0.0.3**
+  - **Start small, 4 levels:** only a room thermostat and 3 temperature sensors are enough to see your boiler (the card hides what you do not have, and works out the heating demand from the thermostat). The compensation needs a relay. Underfloor heating is a separate level 4 with its own file `5-underfloor.yaml` and a clear warning: it needs a 3-way mixing valve.
+  - **Compensation panel** on the card: heating curve and **+ / -** buttons for base, slope, shift, minimum, maximum, cut-off and the **return margin** (0-10 °C). The green line shows in degrees when the boiler switches off, also when the boiler is not heating (`input_number` helpers, `show_compensation`).
+  - The valve buttons follow **Turbo**: BOILER open while Turbo is on, back to the radiators when it ends.
+  - The water is drawn going round also **when there is no heat demand**, as long as the supply water is 40 °C or more: the leftover heat of the boiler goes to the radiators (they say *CIRCULATING · boiler heat*).
+  - The visual editor has **4 coloured groups**, one for each level.
+  - The weather is a free animated picture in the middle at the top, the outdoor and thermostat boxes have the same size, and the neon name can be switched off (`show_neon_text: false`).
+  - The example automation uses the return margin and a safety ceiling of 75 °C.
+  - New: optional **ESP32** code with a failsafe (`esp32/`), and the Ko-fi and PayPal support buttons.
+- **v0.0.2** - animated **weather**, found automatically for your location (`weather_entity`, `show_weather`). Security fix: the card title and the neon text are now escaped before they are drawn. The README now leads with searching in HACS.
 - **v0.0.1** - first version.
+
+## Support
+
+If the card helps you, you can support my work:
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/mouxritsa)
+[![PayPal](https://img.shields.io/badge/PayPal-Donate-00457C?logo=paypal&logoColor=white)](https://www.paypal.com/donate/?hosted_button_id=B6RDPBMTTTT5L)
 
 ## Credits and license
 

@@ -1,6 +1,6 @@
 # ======================================================================
 #  Hestia Flow Card - the card itself (Dashboard > Edit > Add card > "Manual")
-#  Version v0.0.1 - made by Mouxritsa together with Claude (first attempt)
+#  Version v0.0.3 - made by Mouxritsa together with Claude (first attempt)
 # ======================================================================
 #  You can also fill all of this with the visual editor of the card.
 #  Replace every  YOUR_...  with the entity of YOUR installation.
@@ -37,4 +37,6 @@ has_triodos_uf: false          # draw 3-way valve 2 (virtual)
 # circulator_entity: switch.YOUR_CIRCULATOR_PUMP
 # weather_entity: weather.YOUR_WEATHER   # without it the card uses the weather of your home location
 # show_weather: true
+# show_compensation: true   # the compensation panel appears only if the input_number helpers of 1-configuration.yaml exist
 # neon_text: YOUR NAME
+# show_neon_text: false     # false = no name at all

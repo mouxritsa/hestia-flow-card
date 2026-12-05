@@ -1,29 +1,85 @@
 # ======================================================================
 #  Hestia Flow Card - what to add to your  configuration.yaml
-#  Version v0.0.1 - made by Mouxritsa together with Claude (first attempt)
+#  Version v0.0.3 - made by Mouxritsa together with Claude
 # ======================================================================
 #  Replace every  YOUR_...  with the entity of YOUR installation.
 #  Do NOT change the names  hestia_turbo, hestia_heating_demand,
-#  hestia_target_temperature  unless you also change them in the
-#  automations file and in the card.
+#  hestia_target_temperature, hestia_rad_*, hestia_cutoff
+#  unless you also change them in the automations file and in the card
+#  (the card finds the compensation helpers by these exact names).
 #  TIP: use "Find and replace" of your editor, the placeholders appear several times.
 #
 #  IMPORTANT: a YAML file may contain each top-level key only ONCE.
-#  If your configuration.yaml already has  input_boolean:  or  template:
+#  If your configuration.yaml already has  input_boolean:  input_number:  or  template:
 #  do NOT paste a second one - add the items below under the existing key.
+#
+#  This file is for LEVEL 2 and 3 (radiators, relays, Turbo) - see README "What do I need?".
+#  LEVEL 1 (only look) needs nothing from this file.
+#  LEVEL 4 (underfloor heating) is in a separate file: 5-underfloor.yaml
 # ======================================================================
 
-# ---- 1) Helpers: the Turbo button and the radiators / underfloor choice ----
+# ---- 1) Helper: the Turbo button ----
 input_boolean:
   hestia_turbo:
     name: Boiler Turbo (hot-water tank)
     icon: mdi:rocket-launch
-  # Only if you have BOTH radiators and underfloor heating: remembers which circuit is open.
-  # ON = underfloor, OFF = radiators.  Use it as  underfloor_entity  in the card, and the
-  # compensation sensor below reads it to choose the right curve.
-  hestia_underfloor:
-    name: Boiler underfloor selected
-    icon: mdi:heating-coil
+
+# ---- 1b) NEW in v0.0.3: the compensation numbers as helpers ----
+#  The card shows them in the Compensation panel under the boiler and changes them with the - / + buttons.
+#  The template sensor in step 2b reads them, so you never have to edit code to tune the curve.
+#  FIRST TIME: the helpers start at their minimum. Set the starting values once on the card
+#  (or in Settings > Devices > Helpers). Suggested: radiators base 75, slope 2.0, shift 3.0,
+#  minimum 55, maximum 70 - cut-off 22, return margin 8. Home Assistant remembers your values after a restart.
+input_number:
+  hestia_rad_base:
+    name: Hestia radiators - base
+    min: 30
+    max: 90
+    step: 1
+    unit_of_measurement: "°C"
+    mode: box
+  hestia_rad_slope:
+    name: Hestia radiators - slope
+    min: 0
+    max: 4
+    step: 0.1
+    mode: box
+  hestia_rad_shift:
+    name: Hestia radiators - shift
+    min: 0
+    max: 6
+    step: 0.5
+    mode: box
+  hestia_rad_min:
+    name: Hestia radiators - minimum water
+    min: 30
+    max: 80
+    step: 1
+    unit_of_measurement: "°C"
+    mode: box
+  hestia_rad_max:
+    name: Hestia radiators - maximum water
+    min: 40
+    max: 85
+    step: 1
+    unit_of_measurement: "°C"
+    mode: box
+  hestia_cutoff:
+    name: Hestia outdoor cut-off
+    min: 10
+    max: 30
+    step: 0.5
+    unit_of_measurement: "°C"
+    mode: box
+  # Relay 6 (boiler enable): the boiler stops when the RETURN water reaches (target minus this).
+  # 8 = the old fixed value. 0 = stops only when the return reaches the target. The automation reads it.
+  hestia_off_margin:
+    name: Hestia return margin
+    min: 0
+    max: 10
+    step: 1
+    unit_of_measurement: "°C"
+    mode: box
 
 # ---- 2) Two helper entities (template) --------------------------------
 template:
@@ -47,8 +103,9 @@ template:
   # 2b) The compensation: "how hot should the boiler water be right now?"
   #     -> use it as  target_temp  in the card, and in the relay-6 automation.
   #     0 means "do not heat".   Read docs/COMPENSATION.md to understand and tune it.
-  #     TWO curves: one for radiators and one (much cooler) for underfloor heating.
-  #     The underfloor curve is used when  input_boolean.hestia_underfloor  is ON.
+  #     One curve, for radiators. (Underfloor heating is level 4: see 5-underfloor.yaml.)
+  #     The numbers come from the helpers of step 1b (the value after  float(...)  is only
+  #     a fallback if a helper is missing).
   - sensor:
       - name: "Hestia Target Temperature"
         unique_id: hestia_target_temperature
@@ -56,42 +113,29 @@ template:
         device_class: temperature
         state: >
           {# ================= RADIATOR curve (see docs/COMPENSATION.md) ================= #}
-          {% set base      = 75   %}  {# water temperature when it is 0 °C outside, before the room setpoint shift #}
-          {% set slope     = 2.0  %}  {# °C of water for every 1 °C colder outside (the "heating curve") #}
-          {% set shift     = 3.0  %}  {# °C of water for every 1 °C the room setpoint is above 21 °C #}
-          {% set min_water = 55   %}  {# never ask for less than this when heating (protects a simple boiler) #}
-          {% set max_water = 70   %}  {# never ask for more than this #}
-          {# ============ UNDERFLOOR curve - TEST VALUES, NOT TESTED IN A REAL HOUSE ============ #}
-          {% set base_uf   = 40   %}  {# water temperature when it is 0 °C outside #}
-          {% set slope_uf  = 0.8  %}  {# °C of water for every 1 °C colder outside #}
-          {% set shift_uf  = 1.0  %}  {# °C of water for every 1 °C the room setpoint is above 21 °C #}
-          {% set min_uf    = 30   %}  {# never ask for less than this when heating #}
-          {% set max_uf    = 40   %}  {# NEVER ask for more than this. Ask your floor installer for the right value #}
+          {% set base      = states('input_number.hestia_rad_base')  | float(75)   %}  {# water temperature when it is 0 °C outside, before the room setpoint shift #}
+          {% set slope     = states('input_number.hestia_rad_slope') | float(2.0)  %}  {# °C of water for every 1 °C colder outside (the "heating curve") #}
+          {% set shift     = states('input_number.hestia_rad_shift') | float(3.0)  %}  {# °C of water for every 1 °C the room setpoint is above 21 °C #}
+          {% set min_water = states('input_number.hestia_rad_min')   | float(55)   %}  {# never ask for less than this when heating (protects a simple boiler) #}
+          {% set max_water = states('input_number.hestia_rad_max')   | float(70)   %}  {# never ask for more than this #}
           {# =================================== common =================================== #}
-          {% set cutoff    = 22.0 %}  {# at or above this outdoor temperature no heating is requested #}
-          {% set underfloor_only = false %}  {# true ONLY if you have underfloor heating and NO radiators #}
+          {% set cutoff    = states('input_number.hestia_cutoff')    | float(22.0) %}  {# at or above this outdoor temperature no heating is requested #}
           {# ============================================================================== #}
           {# { put your outdoor temperature sensor here } #}
           {% set t_out = states('sensor.YOUR_OUTDOOR_TEMPERATURE') | float(15) %}
           {# { put your room thermostat (climate) here } #}
           {% set t_set = state_attr('climate.YOUR_ROOM_THERMOSTAT', 'temperature') | float(21.0) %}
-          {% set uf = underfloor_only or is_state('input_boolean.hestia_underfloor', 'on') %}
-          {% set b   = base_uf  if uf else base      %}
-          {% set sl  = slope_uf if uf else slope     %}
-          {% set sh  = shift_uf if uf else shift     %}
-          {% set lo  = min_uf   if uf else min_water %}
-          {% set hi  = max_uf   if uf else max_water %}
-          {% set target = (b - (t_out * sl)) + ((t_set - 21.0) * sh) %}
+          {% set target = (base - (t_out * slope)) + ((t_set - 21.0) * shift) %}
           {% if is_state('input_boolean.hestia_turbo', 'on') %}
             {{ max_water }}
           {% elif is_state('binary_sensor.hestia_heating_demand', 'off') %}
             0
           {% elif t_out >= cutoff %}
             0
-          {% elif target > hi %}
-            {{ hi }}
-          {% elif target < lo %}
-            {{ lo }}
+          {% elif target > max_water %}
+            {{ max_water }}
+          {% elif target < min_water %}
+            {{ min_water }}
           {% else %}
             {{ target | round(1) }}
           {% endif %}

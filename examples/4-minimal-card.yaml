@@ -1,0 +1,20 @@
+# ======================================================================
+#  Hestia Flow Card - MINIMAL card (level 1: only look)
+#  You need ONLY: a room thermostat (climate) and 3 temperature sensors.
+#  No relays, no Turbo, no 3-way valves. The card hides what you do not have.
+#  Replace every  YOUR_...  with the entity of YOUR installation.
+#  The compensation panel is NOT shown here: compensation needs a relay (relay6) that can stop
+#  the boiler. Add  relay6: switch.YOUR_RELAY_6  to get level 2 (see README "What do I need?").
+# ======================================================================
+type: custom:hestia-flow-card
+name: Boiler
+outdoor_temp: sensor.YOUR_OUTDOOR_TEMPERATURE
+supply_temp: sensor.YOUR_BOILER_SUPPLY_TEMPERATURE
+return_temp: sensor.YOUR_BOILER_RETURN_TEMPERATURE
+climate_entity: climate.YOUR_ROOM_THERMOSTAT
+# (no target_temp here: at level 1 nothing can use a water target)
+# demand_entity is not needed: the card works out the heating demand from your thermostat
+has_radiators: true
+has_boiler: false
+has_underfloor: false
+has_triodos: false
