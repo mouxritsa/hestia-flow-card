@@ -1,6 +1,6 @@
 # Hestia Flow Card
 
-**Version v0.0.3** · A full-screen, animated flow card for a **heating boiler** in Home Assistant.
+**Version v0.0.4** · A full-screen, animated flow card for a **heating boiler** in Home Assistant.
 
 <p align="center">
   <img src="docs/preview-heating.gif" alt="Heating: boiler burning, hot water going to the radiators, compensation panel" width="48%">
@@ -87,7 +87,7 @@ This is a hobby project, made for my own house and shared "as is", **without any
 - **A card and an automation are not a safety device.** Your boiler must always have its own safety equipment (safety thermostat, pressure valve, etc.). Wiring relays to a boiler should be done by a qualified person.
 - ⚠️ **Underfloor heating needs a 3-way mixing valve.** The underfloor curve (30-40 °C) is for the water that reaches the floor, not for the boiler, which must keep its own minimum temperature. Underfloor heating is normally limited to about 40 °C. Water at 60 °C in the floor can damage it. The card refuses to switch to underfloor heating when the supply water is above `underfloor_max_temp` (default 40 °C), **but this is only a software help**. The real protection must be **hardware**: a mixing valve and a safety thermostat on the underfloor circuit.
 - **Simple (non-condensing) oil or gas boilers** can be damaged when the **return water is too cold** (below about 45-50 °C), because acid forms inside the boiler. Check the manual or the plate of your boiler for its minimum return temperature. This is why the compensation example asks for at least 55 °C when it heats. Read [`docs/COMPENSATION.md`](docs/COMPENSATION.md).
-- **Turbo** (relay 7, wired in parallel with the thermostat) forces the boiler to burn without asking the thermostat. The example automation allows Turbo only when the house is not asking for heat, and stops it above 70 °C, when the sensor is lost, and after 60 minutes. Do not remove these safety stops.
+- **Turbo** (the Turbo relay, "relay 7" in our example, wired in parallel with the thermostat) forces the boiler to burn without asking the thermostat. The example automation allows Turbo only when the house is not asking for heat, hands it over to the heating if the house starts asking for heat, and stops it above 70 °C, when the sensor is lost, and after 60 minutes. Do not remove these safety stops.
 
 ## What do I need? Start small
 
@@ -117,6 +117,8 @@ You need these in Home Assistant. Entities marked **Optional** can be left out i
 | A switch (relay) that lets the boiler burn ("relay 6") | shows if the boiler is allowed to burn | Optional |
 | A switch (relay) for Turbo ("relay 7") and an `input_boolean` for the Turbo button | Turbo | Optional |
 | A boiler body temperature sensor | shown on the boiler | Optional |
+
+> **About the relay numbers.** "Relay 6" (boiler enable) and "relay 7" (Turbo) are the channel numbers of the optional ESP32 example in `esp32/`. In your installation they can be any switch, for example relay 1 and relay 2. Wherever this page says relay 6 or relay 7, read "your boiler-enable switch" or "your Turbo switch".
 
 The author uses an ESP32 with relays and DS18B20 sensors. The code and the Home Assistant entries are in [`esp32/`](esp32/README.md) - optional, any other hardware that gives the same entities works too.
 
@@ -279,6 +281,10 @@ If you still have a problem, open an **Issue** and write: what you see, your Hom
 
 ## Changelog
 
+- **v0.0.4**
+  - **Fix:** when the house asks for heat while Turbo is on, the card now draws the water going **only to the radiators (or underfloor)**, and the valve buttons follow. Before, it drew water to both.
+  - The example Turbo automation (`examples/2-automations.yaml`) now **hands Turbo over to the heating** when the house starts asking for heat: relay 6 is switched on first, then Turbo and relay 7 are switched off, so the boiler does not stop in between. **Update your Turbo automation** with the new `house_heat` trigger and branch.
+  - The relay numbers are explained as example channel numbers.
 - **v0.0.3**
   - **Start small, 4 levels:** only a room thermostat and 3 temperature sensors are enough to see your boiler (the card hides what you do not have, and works out the heating demand from the thermostat). The compensation needs a relay. Underfloor heating is a separate level 4 with its own file `5-underfloor.yaml` and a clear warning: it needs a 3-way mixing valve.
   - **Compensation panel** on the card: heating curve and **+ / -** buttons for base, slope, shift, minimum, maximum, cut-off and the **return margin** (0-10 °C). The green line shows in degrees when the boiler switches off, also when the boiler is not heating (`input_number` helpers, `show_compensation`).

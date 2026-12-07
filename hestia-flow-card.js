@@ -1,5 +1,5 @@
 /*
- * Hestia Flow Card  v0.0.3
+ * Hestia Flow Card  v0.0.4
  * A full-screen animated flow card for a heating boiler in Home Assistant.
  *
  * This is my FIRST attempt at a Home Assistant card - please be kind and
@@ -662,7 +662,8 @@ class HestiaFlowCard extends HTMLElement {
     const selRad = !!c.has_radiators && !selUf;
     const radFlow = !!c.has_radiators && heating && selRad;
     const ufFlow = !!c.has_underfloor && heating && selUf;
-    const boilFlow = !!c.has_boiler && turbo;
+    // Η ζήτηση θέρμανσης έχει προτεραιότητα: όταν τα σώματα (ή η ενδοδάπεδια) ζητούν ζέστη, το νερό πάει ΜΟΝΟ εκεί, ακόμα κι αν το Turbo είναι ακόμα ενεργό
+    const boilFlow = !!c.has_boiler && turbo && !(radFlow || ufFlow);
     const burning = (heating && (c.relay6 ? r6 : true)) || r7;
 
     const tOut = this._num(c.outdoor_temp);
@@ -1137,4 +1138,4 @@ window.customCards.push({
   description: "Heating boiler, hot-water tank, radiators, underfloor, 3-way valves and Turbo - el / en / de",
   preview: false,
 });
-console.info("%c HESTIA-FLOW-CARD %c v0.0.3 · by Mouxritsa and Claude ", "background:#ff3fd8;color:#000;font-weight:700", "background:#222;color:#fff");
+console.info("%c HESTIA-FLOW-CARD %c v0.0.4 · by Mouxritsa and Claude ", "background:#ff3fd8;color:#000;font-weight:700", "background:#222;color:#fff");

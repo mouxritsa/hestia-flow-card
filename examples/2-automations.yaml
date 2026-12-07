@@ -1,6 +1,6 @@
 # ======================================================================
 #  Hestia Flow Card - what to add to your  automations.yaml
-#  Version v0.0.3 - made by Mouxritsa together with Claude
+#  Version v0.0.4 - made by Mouxritsa together with Claude
 # ======================================================================
 #  Replace every  YOUR_...  with the entity of YOUR installation.
 #  Paste the two automations below at the END of automations.yaml
@@ -87,7 +87,9 @@
 # ---- 2) Relay 7: the Turbo button (hot-water tank) -----------------------
 #  Only needed if you wired relay 7 in PARALLEL with the thermostat to force the boiler on.
 #  Turbo is refused while the house asks for heat, stops above 70 °C, when the supply sensor
-#  is lost, and after 60 minutes.
+#  is lost, and after 60 minutes. NEW in v0.0.4: if the house starts asking for heat while Turbo
+#  is running, Turbo is handed over to the heating: relay 6 is switched ON first, then relay 7 and
+#  the Turbo button are switched OFF, so the boiler never stops in between.
 - id: hestia_turbo_relay7
   alias: 'Hestia: Turbo (relay 7)'
   description: Turbo for the hot-water tank. Safe limits - 70 °C, sensor lost, 60 minutes.
@@ -117,6 +119,13 @@
     for:
       minutes: 60
     id: timeout
+  - trigger: state
+    entity_id: binary_sensor.hestia_heating_demand
+    to: 'on'
+    for:
+      # 10 seconds protects you from a thermostat that flickers. You can lower it to 5.
+      seconds: 10
+    id: house_heat
   actions:
   - choose:
     # Turbo requested and allowed
@@ -153,6 +162,26 @@
       - condition: trigger
         id: turbo_off
       sequence:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.YOUR_RELAY_7_TURBO
+    # The house asks for heat while Turbo runs -> hand over to the heating (the boiler keeps burning)
+    - conditions:
+      - condition: trigger
+        id: house_heat
+      # only when Turbo is really running (the trigger also fires when Turbo is off)
+      - condition: state
+        entity_id: input_boolean.hestia_turbo
+        state: 'on'
+      sequence:
+      # If you do NOT use the relay 6 automation, delete this first action.
+      - action: switch.turn_on
+        target:
+          # { your relay 6 switch (boiler enable) }
+          entity_id: switch.YOUR_RELAY_6_BOILER_ENABLE
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.hestia_turbo
       - action: switch.turn_off
         target:
           entity_id: switch.YOUR_RELAY_7_TURBO
