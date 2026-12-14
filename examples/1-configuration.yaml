@@ -1,10 +1,10 @@
 # ======================================================================
 #  Hestia Flow Card - what to add to your  configuration.yaml
-#  Version v0.0.4 - made by Mouxritsa together with Claude
+#  Version v1.0.0 - made by Mouxritsa together with Claude
 # ======================================================================
 #  Replace every  YOUR_...  with the entity of YOUR installation.
 #  Do NOT change the names  hestia_turbo, hestia_heating_demand,
-#  hestia_target_temperature, hestia_rad_*, hestia_cutoff
+#  hestia_target_temperature, hestia_rad_*, hestia_cutoff, hestia_off_margin
 #  unless you also change them in the automations file and in the card
 #  (the card finds the compensation helpers by these exact names).
 #  TIP: use "Find and replace" of your editor, the placeholders appear several times.
@@ -28,7 +28,9 @@ input_boolean:
 #  The card shows them in the Compensation panel under the boiler and changes them with the - / + buttons.
 #  The template sensor in step 2b reads them, so you never have to edit code to tune the curve.
 #  FIRST TIME: the helpers start at their minimum. Set the starting values once on the card
-#  (or in Settings > Devices > Helpers). Suggested: radiators base 75, slope 2.0, shift 3.0,
+#  (or in Settings > Devices > Helpers). DO THIS BEFORE you switch on the relay-6 automation:
+#  at the start the helpers sit at their minimum (a cold target and no return margin).
+#  Suggested: radiators base 75, slope 2.0, shift 3.0,
 #  minimum 55, maximum 70 - cut-off 22, return margin 8. Home Assistant remembers your values after a restart.
 input_number:
   hestia_rad_base:

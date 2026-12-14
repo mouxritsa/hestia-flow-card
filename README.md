@@ -1,6 +1,12 @@
 # Hestia Flow Card
 
-**Version v0.0.4** · A full-screen, animated flow card for a **heating boiler** in Home Assistant.
+**Version v1.0.0** · A full-screen, animated flow card for a **heating boiler** in Home Assistant.
+
+🇬🇷 **Ελληνικός οδηγός / Greek guide: [README.el.md](README.el.md)**
+
+<p align="center">
+  <img src="docs/preview-full.png" alt="Hestia Flow Card v1.0.0 on a wide screen: boiler, controls and oil cost on the left; compensation, time schedule and temperature chart on the right" width="100%">
+</p>
 
 <p align="center">
   <img src="docs/preview-heating.gif" alt="Heating: boiler burning, hot water going to the radiators, compensation panel" width="48%">
@@ -21,8 +27,8 @@
 </p>
 
 > ### ⚠️ This is my first attempt
-> This is the **first card I have ever made** (it started as version 0.0.1).
-> It works on my own boiler room, but your installation is different from mine, so something may not work for you.
+> This is the **first card I have ever made** (it started as version 0.0.1, and this is version 1.0.0).
+> It works in my own boiler room, but your installation is different from mine, so something may not work for you.
 > Please open an **Issue** on GitHub and tell me what happened - I will try to fix it in future versions.
 >
 > Made by **Mouxritsa** together with **Claude** (the AI assistant of Anthropic).
@@ -42,12 +48,19 @@
 9. [All options of the card](#all-options-of-the-card)
 10. [How the card behaves](#how-the-card-behaves)
 11. [Compensation panel](#compensation-panel)
-12. [Weather](#weather)
-13. [ESP32 controller (optional)](#esp32-controller-optional)
-14. [Troubleshooting](#troubleshooting)
-15. [Changelog](#changelog)
-16. [Support](#support)
-17. [Credits and license](#credits-and-license)
+12. [Start-up warning and the ΔT badge](#start-up-warning-and-the-δt-badge)
+13. [Oil cost panel](#oil-cost-panel)
+14. [Time schedule panel](#time-schedule-panel)
+15. [Temperature chart](#temperature-chart)
+16. [Is the boiler really burning?](#is-the-boiler-really-burning)
+17. [Phone notification](#phone-notification)
+18. [Big screens, two columns](#big-screens-two-columns)
+19. [Weather](#weather)
+20. [ESP32 controller (optional)](#esp32-controller-optional)
+21. [Troubleshooting](#troubleshooting)
+22. [Changelog](#changelog)
+23. [Support](#support)
+24. [Credits and license](#credits-and-license)
 
 ---
 
@@ -58,6 +71,7 @@ The card draws your boiler room as a live picture:
 - **The boiler** with a flame, the **supply** (outlet) and **return** (inlet) water temperatures and, optionally, the temperature of the boiler body.
 - The **outdoor temperature** and, in the middle at the top, the **current weather** as a **free animated picture** (sun, clouds, rain, snow, fog, wind, thunderstorm, moon at night). The weather is found **automatically for your location** - see [Weather](#weather).
 - A **compensation panel**: the heating curve drawn live, with **+ / -** buttons to change it from the card, and a **return margin** (0-10 °C) that tells you in degrees when the boiler switches off (for example `62 - 8 = 54 °C`) - see [Compensation panel](#compensation-panel).
+- **New in v1.0.0:** the **ΔT badge** (supply minus return) and a **start-up warning** when the boiler burns but the water does not heat up; an **oil cost panel** (cost today / this month, average price, litres left in the tank); a **time schedule** (hour → room temperature, up to 8 zones, "7 days" or "5 + 2"); a **temperature chart** (6 h / 24 h / 7 days). On a wide screen the card uses **two columns** and fits the window height.
 - The **pipes** with moving water: red when hot water goes out, blue when it comes back.
 - The **circulator pump**, which is drawn spinning only when the supply water is hot enough.
 - Optional: **radiators**, a **hot-water tank**, **underfloor heating**, and one or two **3-way valves** (real or virtual).
@@ -99,6 +113,17 @@ You do **not** need 3-way valves, and you can start without relays. Pick your le
 | **2 - Compensation (radiators)** | + a relay (switch) in series with the room thermostat | the **compensation**: heating curve, the panel with **+ / -** buttons, and the example automation that stops the boiler by the **return temperature**. The relay is what makes the compensation work. | `1-configuration.yaml`, `2-automations.yaml`, `3-dashboard-card.yaml` |
 | **3 - Turbo and tank** | + a relay for Turbo, a hot-water tank, real 3-way valves | Turbo button, tank and valves in the picture | same files |
 | **4 - Underfloor heating** | + underfloor heating **and a 3-way mixing valve** with a safety thermostat | the underfloor button, its own heating curve and its own helpers. **Separate from the other levels**, because the water must be much cooler and the floor can be damaged. Not tested in a real house. | [`5-underfloor.yaml`](examples/5-underfloor.yaml) |
+
+**The new v1.0.0 panels and what each one needs:**
+
+| Panel | What it needs | Level |
+|---|---|---|
+| ΔT badge, start-up warning | the supply and return sensors (the warning needs to know that the boiler "burns": with a relay it follows the relay, without a relay it follows the call for heat of your thermostat) | 1 and up |
+| Temperature chart | the sensors you already gave, and the **recorder** of Home Assistant (it is on by default) | 1 and up |
+| Time schedule | the room thermostat + the helpers and the automation of [`7-schedule.yaml`](examples/7-schedule.yaml) | 1 and up |
+| Oil cost | a relay (to know when the boiler burns) + the helpers, script and automations of [`6-oil-cost.yaml`](examples/6-oil-cost.yaml) | 2 and up |
+
+Every panel **appears only when its helpers exist**. If you do not want one, you do nothing: it is simply not drawn (or set `show_oil: false`, `show_schedule: false`, `show_chart: false`).
 
 The compensation needs the relay: without it nothing can stop the boiler, so the card does not show the compensation panel at level 1.
 Levels 1-3 contain **nothing** about underfloor heating in their files. If you do not have underfloor heating, ignore level 4 completely.
@@ -175,8 +200,16 @@ The card needs a few helper entities and automations to work well. They are expl
 |---|---|---|
 | `configuration.yaml` | an `input_boolean` for the Turbo button, the **`input_number` helpers of the compensation** (new in v0.0.3), a `binary_sensor` "heating demand", and a `sensor` with the compensation target | [`examples/1-configuration.yaml`](examples/1-configuration.yaml) |
 | `automations.yaml` | the automation for the boiler relay (relay 6) and the automation for Turbo (relay 7) | [`examples/2-automations.yaml`](examples/2-automations.yaml) |
+| `configuration.yaml` + a script + 3 automations | the **oil cost** panel (v1.0.0) | [`examples/6-oil-cost.yaml`](examples/6-oil-cost.yaml) |
+| `configuration.yaml` + 1 automation | the **time schedule** panel (v1.0.0) | [`examples/7-schedule.yaml`](examples/7-schedule.yaml) |
+| 1 automation | the **phone notification** (v1.0.0) | [`examples/8-notification.yaml`](examples/8-notification.yaml) |
 
-In these files replace every `YOUR_...` with your own entity. After changing `configuration.yaml` do a full restart of Home Assistant (**Settings → System →** power icon at the top right **→ Restart Home Assistant**).
+In these files replace every `YOUR_...` with your own entity. After changing `configuration.yaml` check it first (**Developer tools → YAML → Check configuration**), then reload the helpers (**Developer tools → YAML → Input number** and so on) or do a full restart of Home Assistant (**Settings → System →** power icon at the top right **→ Restart Home Assistant**).
+
+> **Three things that trip many people (YAML):**
+> 1. A YAML file may contain each top-level key (`input_number:`, `input_boolean:`, `template:` ...) only **once**. If you already have it, add the new items **under** it - never paste a second `input_number:`.
+> 2. In the automation editor (**⋮ → Edit in YAML**) paste the automation **without** the `- ` at the start. Scripts are in the other tab, **Scripts**, not in Automations.
+> 3. Never name a variable `n`, `y`, `yes`, `no`, `on` or `off` in your own templates: YAML reads them as true / false.
 
 ## All options of the card
 
@@ -188,12 +221,12 @@ All entities are chosen from lists in the visual editor. In YAML the names are:
 | `outdoor_temp` | `sensor` | - | Outdoor temperature |
 | `weather_entity` | `weather` | automatic | Optional: the weather entity to draw. If you leave it empty the card uses the weather of **your home location** (see [Weather](#weather)) |
 | `show_weather` | true / false | `true` | `false` = never show the weather |
-| `show_compensation` | true / false | `true` | `false` = never show the compensation panel. The panel also needs the `input_number` helpers, without them it is not drawn |
+| `show_compensation` | true / false | `true` | `false` = never show the compensation panel. The panel also needs the `input_number` helpers and at least one of `relay6`, `relay7`, `turbo_entity` (see "What do I need?"); without them it is not drawn |
 | `supply_temp` | `sensor` | - | Boiler **supply / outlet** water temperature (the hot water leaving the boiler) |
 | `return_temp` | `sensor` | - | Boiler **return / inlet** water temperature (the water coming back) |
 | `boiler_temp` | `sensor` | - | Optional: temperature of the boiler body |
 | `climate_entity` | `climate` | - | Your room thermostat. Gives the **+ / -** buttons (0.5 °C steps) and shows the room and set temperature |
-| `demand_entity` | `binary_sensor` | - | **ON** when the room thermostat is calling for heat. The hot water animation to the radiators / underfloor runs only when this is ON |
+| `demand_entity` | `binary_sensor` | - | **ON** when the room thermostat is calling for heat. The animation that shows **heating** to the radiators / underfloor runs only when this is ON (with hot water and no demand the card shows *CIRCULATING*, see "How the card behaves") |
 | `target_temp` | `sensor` | - | Optional: the water temperature your compensation asks from the boiler (°C). Shown in the "heating request" box. `0` means no request |
 | `relay6` | `switch` | - | The switch that lets the boiler burn (wired in series with the thermostat). The card shows it as active / inactive |
 | `relay7` | `switch` | - | The Turbo switch (wired in parallel). If ON, the card shows Turbo running |
@@ -211,6 +244,16 @@ All entities are chosen from lists in the visual editor. In YAML the names are:
 | `circulator_entity` | `switch`, `input_boolean` or `binary_sensor` | - | Optional: the real circulator pump. Without it the pump is drawn spinning when the supply water is **40 °C or more** (and stops below 40 °C) |
 | `neon_text` | text | `By Mouxritsa` | The neon text at the top. Write **your own name** |
 | `show_neon_text` | true / false | `true` | `false` = **nothing** is written (no neon name at all). Use it if you do not want a name; if you only clear `neon_text` in the editor, the default `By Mouxritsa` comes back |
+| `circulator_on_temp` | number (°C) | `40` | The temperature at which **your** circulator starts: set the same number as on the thermostat of your pump. Used for the drawing and for the start-up warning |
+| `warn_minutes` | number 0-5 | `3` | Warn "the boiler is not heating up" when it has burned this many minutes and the supply water is still below `circulator_on_temp`. `0` = no warning. If the red warning shows on every **cold start**, raise it to 5 |
+| `show_oil` | true / false | `true` | `false` = never show the oil cost panel (it is drawn only if the helpers exist) |
+| `show_oil_litres` | true / false | `true` | `false` = hide the "litres in the tank" box |
+| `show_schedule` | true / false | `true` | `false` = never show the time schedule panel (it is drawn only if the helpers exist) |
+| `show_chart` | true / false | `true` | `false` = never show the temperature chart |
+| `chart_room_entity` | `sensor` | - | Optional: the indoor temperature for the chart. Without it the chart takes `current_temperature` of `climate_entity` |
+| `burner_entity` | any entity | - | Optional: a **real** burner sensor (flame, current, flue-gas temperature). Without it the card only knows the **commands**. See [Is the boiler really burning?](#is-the-boiler-really-burning) |
+| `burner_on_above` | number (°C) | `100` | Only when `burner_entity` is a **temperature** sensor: it counts as burning above this value |
+| `fit_height` | true / false | `true` | Wide screens: the whole card fits in the height of the window (no scroll bar at the side). `false` = normal height, you scroll |
 
 ## How the card behaves
 
@@ -218,7 +261,7 @@ All entities are chosen from lists in the visual editor. In YAML the names are:
 - **The circulator.** If you do not give `circulator_entity`, the picture assumes the usual boiler pump with its own 40 °C thermostat: it spins when the supply water is 40 °C or more and stops below 40 °C. Below 40 °C the pipes do not move, even if the flame is on. If the water is hot and the house asks for nothing, the water is still drawn going round through the open valve: the pump pushes the leftover heat of the boiler to the radiators, and the radiators say **CIRCULATING · boiler heat**.
 - **The flame** is shown when the house asks for heat (and relay 6, if you set it, is ON), or when Turbo (relay 7) is ON.
 - **Only one heating circuit at a time.** If you have both radiators and underfloor heating, exactly one is open: radiators by default. Press the **underfloor** button and radiators close; press **radiators** and the underfloor closes. They are never both open and never both closed.
-- **Underfloor safety limit.** If the supply water is above `underfloor_max_temp` (40 °C by default), the underfloor button cannot be selected. Pressing it shows a message: *"Water is above the limit ... it cannot go to the underfloor heating"*. If the underfloor is open and the water goes above the limit, the picture goes back to the radiators (when you have radiators).
+- **Underfloor safety limit.** If the supply water is above `underfloor_max_temp` (40 °C by default), the underfloor button cannot be selected. Pressing it shows a message: *"Water is above the limit ... it cannot go to the underfloor heating"*. If the underfloor is open and the water goes above the limit, the picture goes back to the radiators (when you have radiators). **This is only the picture:** `underfloor_entity` stays ON, so your own automation must turn it OFF if you want the real circuit (and the underfloor curve of the target sensor) to follow.
 - **3-way valve 1** points to the radiators or to the hot-water tank following the water flow. **3-way valve 2** is open when water goes to the underfloor. With `triodos_entity` / `triodos_uf_entity` they follow your real sensor instead.
 - **Turbo button.** It toggles `turbo_entity`. Your automation (see `examples/2-automations.yaml`) then switches relay 7 and also protects you with the limits.
 - **Thermostat buttons.** They change the set temperature of `climate_entity` in 0.5 °C steps within the limits of that thermostat.
@@ -250,11 +293,98 @@ The new water target is used **immediately**, because the compensation sensor re
 
 > The numbers are a starting point. Old boilers do not like a cold return: do not set the minimum below the value written on your boiler (if you do not know it, keep 55 °C).
 
+## Start-up warning and the ΔT badge
+
+**ΔT badge.** Between the boiler and the blue pipe the card shows `ΔT +9.4 °C` = supply minus return. It is the heat the water takes from the boiler. A very small ΔT with the burner on means the heat does not go anywhere (for example the pump is not running); a very big one means the flow is too small.
+
+**Start-up warning.** When the boiler has been "burning" for `warn_minutes` (1-5, default 3) and the supply water is **still below** `circulator_on_temp` (default 40 °C), the neon name is replaced by the red text **THE BOILER IS NOT HEATING UP** with the minutes and the temperatures. It disappears when the water passes the limit or the boiler stops. Possible reasons: no oil, the burner locked out, a bad sensor, a stuck relay.
+
+- `circulator_on_temp` is **drawing and warning only**: it does not control anything. Set it to the number written on **your** pump thermostat.
+- "Burning" is the **command** (relay 6 ON and the house asks for heat, or relay 7 ON), not the real flame - see [Is the boiler really burning?](#is-the-boiler-really-burning).
+- To get the same warning on your **phone**, use [`examples/8-notification.yaml`](examples/8-notification.yaml).
+
+## Oil cost panel
+
+An **estimate** of what the oil costs: today, this month, the average price per litre, and the litres left in the tank. It is shown on the left, under the controls.
+
+**How it counts.** Every minute that the boiler burns, an automation adds `GPH × 3.785 / 60` litres (GPH = the number printed on your burner **nozzle**; 1 GPH = 3.785 litres per hour), multiplies them by the average price and adds the cost to "today" and "this month". The litres are taken from the tank estimate.
+
+**Buying oil.** On the card set *New purchase - litres* and *price (€/L)* with the **+ / -** buttons and press **RECORD PURCHASE**. The script adds the litres and calculates the **weighted average price**: `(old litres × old price + new litres × new price) / (old + new litres)`. The litres go back to 0 after the press, so you cannot register the same purchase twice.
+
+**Set up (once, about 10 minutes):** follow [`examples/6-oil-cost.yaml`](examples/6-oil-cost.yaml). There are 4 parts: the helpers (A), the script (B), the counting automation (C) and the two reset automations (D). Then set the nozzle, the first litres in the tank and the average price on the card.
+
+**Be careful, it is an estimate:**
+- The GPH of a nozzle is measured at 7 bar. A pump at 10-12 bar burns **20-30 % more**. After your first real purchase compare the estimate with the truth and change the GPH on the card until they match.
+- The card counts the **commands**, not the flame. A boiler that is asked to burn but does not (no oil, locked out) is counted as burning. With a real sensor it is exact - see [Is the boiler really burning?](#is-the-boiler-really-burning).
+- The panel is drawn only if the helpers exist; `show_oil: false` hides it, `show_oil_litres: false` hides only the litres box.
+
+## Time schedule panel
+
+<p align="center"><img src="docs/preview-schedule.png" alt="Time schedule panel: ON, 7 DAYS or 5 + 2, the two tabs Monday-Friday and Weekend, zones with time and temperature, and what is valid now" width="80%"></p>
+
+Up to **8 zones**: "from this time, this room temperature". There are **three completely independent programs**, and each has its **own number of zones (1 to 8)**, its own times and its own temperatures:
+
+| Mode on the card | Program you see and edit | When it is used |
+|---|---|---|
+| **7 DAYS** | the "7 days" program | every day, Monday-Sunday |
+| **5 + 2** → tab *Monday–Friday* | the Monday-Friday program | Monday to Friday |
+| **5 + 2** → tab *Weekend* | the Saturday-Sunday program | Saturday and Sunday |
+
+The **Zones − / +** buttons change the number of zones of the program you are looking at. Switching between **7 DAYS** and **5 + 2** loses nothing: each program keeps its own values. The automation follows the selected mode.
+
+Under the zones the card writes **what is valid now** and **what comes next**, for example `Now: 18.0 °C (from 05:00) · Next: 07:00 → 19.0 °C`. The **ON / OFF** button switches the whole schedule.
+
+**The card only shows and edits the numbers.** The work is done by an automation: every minute it looks if a zone starts, and if yes it sets your room thermostat to that temperature **once**. So you can still change the thermostat by hand, and the schedule changes it again only at the next zone.
+
+**Set up (once):** follow [`examples/7-schedule.yaml`](examples/7-schedule.yaml): helpers (A, B) and the automation (C). In the automation **change `climate.YOUR_ROOM_THERMOSTAT` to your own thermostat** (the same as `climate_entity` of the card).
+
+**Before you switch it ON:** every program starts with 1 zone at `00:00` and `10 °C`. Set your times and temperatures in all the programs you will use first, otherwise at midnight your thermostat will be set to 10 °C.
+
+**Test it:** set a zone 3-4 minutes after the present time with another temperature, switch the schedule ON, wait. Then open the automation → *Traces*: the last step must be `climate.set_temperature`.
+
+## Temperature chart
+
+A chart with up to 4 lines, with buttons **6 HOURS / 24 HOURS / 7 DAYS**:
+
+| Line | Colour | Where it comes from |
+|---|---|---|
+| Curve target | orange | `target_temp` (the line stops when there is no heating request - this is on purpose) |
+| Supply temperature | red | `supply_temp` |
+| Indoor | green | `chart_room_entity`, or `current_temperature` of `climate_entity` |
+| Outdoor | blue | `outdoor_temp` |
+
+A line you did not configure is simply **not drawn**. The chart reads the history of the **recorder** of Home Assistant (WebSocket), refreshes every 5 minutes, and does **not** need any other card (no apexcharts, no mushroom). If an entity is excluded from the recorder it has no line.
+
+## Is the boiler really burning?
+
+**Out of the box the card does not know if there is a real flame.** It knows only the **commands**: "burning" = relay 6 ON and the house asks for heat, or relay 7 (Turbo) ON. So the flame in the picture, the start-up warning and the oil estimate are **indicative**.
+
+If you **have a real sensor** you can give it in `burner_entity`, and it replaces the commands for the flame, the glow, the warning:
+
+- a flame sensor or any `on / off` entity that is `on` when the burner runs;
+- a **number** (power of a smart plug in W, current of a clamp in A) → give the sensor and `burner_on_above` **in the unit of that sensor** (for example `50` for 50 W). It counts as burning above that value;
+- a **flue-gas temperature** sensor (for example a K-type thermocouple with a MAX31855 on an ESP32) → give the sensor and `burner_on_above` (for example `100` °C). It counts as burning above that value.
+
+If the sensor is `unavailable` or `unknown`, the card goes back to the commands. The counting of the **oil** is done by an automation of yours: if you have a real sensor, change the `conditions:` of that automation too (the note is in [`examples/6-oil-cost.yaml`](examples/6-oil-cost.yaml)). You do **not** need a sensor to use the card.
+
+## Phone notification
+
+The card runs only in the browser, so it cannot send a message. For a message on your phone use the automation of [`examples/8-notification.yaml`](examples/8-notification.yaml): it sends **one** message when the boiler has burned for 5 minutes and the supply is still under 40 °C. You need the Home Assistant app on the phone.
+
+## Big screens, two columns
+
+On a wide screen (card wider than about 1100 px) the card uses **two columns**:
+
+- **left:** the boiler picture, the controls and the oil cost;
+- **right:** the compensation, the time schedule and the temperature chart.
+
+The two columns end at the same height, and with `fit_height: true` (default) the whole card **fits in the height of the window**, so you do not scroll. On a phone or a narrow window it is one column. For the best look set the dashboard view type to **Panel (1 card)**.
+
 ## Weather
 
 The weather appears **in the middle at the top**, between the outdoor-temperature box and the thermostat box, as a **free animated picture** (no frame) with its name below. The temperature number stays **your own outdoor sensor** (`outdoor_temp`).
 
-- **Automatic for your region.** The card does not call any website and needs no key. It reads a `weather` entity of your Home Assistant. During the first setup Home Assistant normally creates one for **your home location** (for example `weather.home` or `weather.forecast_home`). The card uses `weather.home` if it exists, otherwise the first `weather` entity it finds. To change the location go to *Settings → System → General* in Home Assistant.
+- **Automatic for your region.** The card does not call any website and needs no key. It reads a `weather` entity of your Home Assistant. During the first setup Home Assistant normally creates one for **your home location** (for example `weather.home` or `weather.forecast_home`). The card uses `weather.home` if it exists, otherwise a `weather` entity with "home" in its name, otherwise the first one (alphabetically). To change the location go to *Settings → System → General* in Home Assistant.
 - **Another weather source?** Choose it in the card editor (**Weather**) or write `weather_entity: weather.your_entity`.
 - **Night.** If the entity `sun.sun` exists (it does in a normal Home Assistant), the picture shows the **moon** after sunset.
 - **No weather entity?** Then no weather is drawn. `show_weather: false` does the same.
@@ -275,11 +405,30 @@ The author uses an **ESP32** with relays and DS18B20 temperature sensors, connec
 | No water animation | Check that `supply_temp` is **40 °C or more** (below it the pump is drawn stopped), or give your real `circulator_entity`. With heat demand also check that `demand_entity` is ON. |
 | The underfloor button says "Water above limit" | The supply water is above `underfloor_max_temp`. This is on purpose. See [Safety](#safety---please-read). |
 | Turbo button is missing | You did not set `turbo_entity`. |
+| A panel (oil cost, time schedule, compensation) does **not appear** | Its helpers do not exist (yet). Check **Settings → Devices & services → Helpers** for `hestia_oil_*`, `hestia_sch_*`, `hestia_rad_*`. After adding them to `configuration.yaml`, check the configuration and reload the helpers or restart. |
+| A panel shows **"Unknown entity"** / the numbers are `--` | The helpers were added to the file but not loaded yet. **Developer tools → YAML → Check configuration → reload "Input number"** (or restart). |
+| The oil **litres in the tank never go down** | The litres per minute are very small. In the counting automation the stock must be rounded to **3 decimals** (`round(3)`), not 1. The example file has it right. |
+| The oil **average price keeps changing** when I press the button | Every press registers a **new purchase**. Put the litres and the price only when you really bought oil. The script sets the litres back to 0 after the press. |
+| The schedule **does not change the thermostat** | Open the automation → **Traces**. If it stops at the variables step with `'n' is undefined`, you use an old copy: take the automation from [`examples/7-schedule.yaml`](examples/7-schedule.yaml). Also check that the schedule is **ON**, that the zone time is exactly in the minute, and that `climate.YOUR_ROOM_THERMOSTAT` is your thermostat. |
+| The chart has **no line** for a sensor | The sensor has no history: it is excluded from the **recorder**, or it is new. The chart needs some hours of history to look good. |
+| The target line of the chart is short or missing | On purpose: the line is drawn only while there is a heating request (target above 0). |
+| The warning **"the boiler is not heating up"** shows on every cold start | Raise `warn_minutes` (max 5), or check `circulator_on_temp`: it must be the temperature of your pump thermostat. |
+| The card is **cut at the bottom** or you need to scroll | Set the dashboard view to **Panel (1 card)**, or `fit_height: false` for the normal height. |
 | The boiler does not switch on or off | The card does not control it. Check the automation of relay 6 (`examples/2-automations.yaml`) and read [`docs/COMPENSATION.md`](docs/COMPENSATION.md). |
 
 If you still have a problem, open an **Issue** and write: what you see, your Home Assistant version, and the YAML of the card.
 
 ## Changelog
+
+- **v1.0.0** - the first complete version.
+  - **ΔT badge** (supply − return) between the boiler and the blue pipe, and the **start-up warning** "THE BOILER IS NOT HEATING UP" (`warn_minutes`, `circulator_on_temp`).
+  - **Oil cost panel**: cost today and this month, average price, litres in the tank, nozzle (GPH), new purchases with a weighted average price ([`6-oil-cost.yaml`](examples/6-oil-cost.yaml)).
+  - **Time schedule panel**: up to 8 zones, three independent programs ("7 days", "5+2 Monday-Friday", "5+2 weekend"), each with its own number of zones ([`7-schedule.yaml`](examples/7-schedule.yaml)).
+  - **Temperature chart**: target, supply, indoor, outdoor; 6 hours / 24 hours / 7 days; no other card needed.
+  - **Two columns** on wide screens, equal height, and the whole card **fits the window** (`fit_height`). The compensation panel is bigger.
+  - Optional **real burner sensor** (`burner_entity`, `burner_on_above`). Without it the burning is indicative.
+  - Phone notification example ([`8-notification.yaml`](examples/8-notification.yaml)).
+  - Greek README ([`README.el.md`](README.el.md)).
 
 - **v0.0.4**
   - **Fix:** when the house asks for heat while Turbo is on, the card now draws the water going **only to the radiators (or underfloor)**, and the valve buttons follow. Before, it drew water to both.
@@ -299,10 +448,13 @@ If you still have a problem, open an **Issue** and write: what you see, your Hom
 
 ## Support
 
-If the card helps you, you can support my work:
+Every contribution, big or small, is precious and encourages me to continue this open source adventure.
 
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/mouxritsa)
-[![PayPal](https://img.shields.io/badge/PayPal-Donate-00457C?logo=paypal&logoColor=white)](https://www.paypal.com/donate/?hosted_button_id=B6RDPBMTTTT5L)
+Thank you to everyone who supports my work! 🙏
+
+[![Revolut](https://img.shields.io/badge/Revolut-Support-0666EB?logo=revolut&logoColor=white)](https://revolut.me/konstab2pm)
+
+
 
 ## Credits and license
 

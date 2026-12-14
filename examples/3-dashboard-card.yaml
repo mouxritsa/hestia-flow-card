@@ -1,6 +1,6 @@
 # ======================================================================
 #  Hestia Flow Card - the card itself (Dashboard > Edit > Add card > "Manual")
-#  Version v0.0.4 - made by Mouxritsa together with Claude (first attempt)
+#  Version v1.0.0 - made by Mouxritsa together with Claude (first attempt)
 # ======================================================================
 #  You can also fill all of this with the visual editor of the card.
 #  Replace every  YOUR_...  with the entity of YOUR installation.
@@ -40,3 +40,14 @@ has_triodos_uf: false          # draw 3-way valve 2 (virtual)
 # show_compensation: true   # the compensation panel appears only if the input_number helpers of 1-configuration.yaml exist
 # neon_text: YOUR NAME
 # show_neon_text: false     # false = no name at all
+# --- NEW in v1.0.0 (all optional) ---
+# circulator_on_temp: 40    # the temperature at which YOUR circulator starts (same as the thermostat on the pump)
+# warn_minutes: 3           # 1-5 minutes: warn "the boiler is not heating up". 0 = no warning
+# show_oil: true            # oil cost panel: appears only if the helpers of 6-oil-cost.yaml exist
+# show_oil_litres: true     # false = hide the "litres in the tank" box
+# show_schedule: true       # time schedule panel: appears only if the helpers of 7-schedule.yaml exist
+# show_chart: true          # temperature chart (target, supply, indoor, outdoor; 6 h / 24 h / 7 days)
+# chart_room_entity: sensor.YOUR_INDOOR_TEMPERATURE   # without it the chart takes the indoor temperature from climate_entity
+# burner_entity: binary_sensor.YOUR_FLAME   # optional REAL burner sensor (on/off, or a flue-gas temperature)
+# burner_on_above: 100      # only for a temperature sensor: burning above this value (°C)
+# fit_height: true          # wide screens: the whole card fits the window height. false = normal, scroll

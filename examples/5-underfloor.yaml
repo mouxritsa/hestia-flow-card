@@ -1,6 +1,6 @@
 # ======================================================================
 #  Hestia Flow Card - LEVEL 4: UNDERFLOOR HEATING
-#  Version v0.0.4 - made by Mouxritsa together with Claude
+#  Version v1.0.0 - made by Mouxritsa together with Claude
 # ======================================================================
 #  !!!  READ THIS FIRST  !!!
 #  Use this file ONLY if you have underfloor heating AND a 3-WAY MIXING VALVE
@@ -24,6 +24,8 @@
 #      (the card then shows the underfloor button and the underfloor curve).
 #   D) Set the starting values once on the card (or in Settings > Devices > Helpers):
 #      base 40, slope 0.8, shift 1.0, minimum 30, maximum 40.
+#   E) ONLY if you have underfloor heating and NO radiators: in step B set
+#      underfloor_only to true (otherwise the target sensor uses the radiator curve).
 # ======================================================================
 
 # ---- A) Helpers ----

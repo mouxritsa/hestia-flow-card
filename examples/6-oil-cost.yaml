@@ -1,0 +1,203 @@
+# ======================================================================
+#  Hestia Flow Card - OIL COST panel  (v1.0.0)
+#  Made by Mouxritsa together with Claude
+# ======================================================================
+#  WHAT IT DOES
+#  The card shows: cost today, cost this month, average price, litres left in the tank.
+#  It is an ESTIMATE: every minute the boiler "burns" we add  (nozzle GPH x 3.785 / 60)  litres.
+#  "Burning" = relay 6 ON and the house asks for heat, or relay 7 (Turbo) ON.
+#  That is the COMMAND, not the real flame (see README, "Is the boiler really burning?").
+#
+#  THE FIRST TIME you must do 4 things (A, B, C, D below). It takes about 10 minutes.
+#  Replace every  YOUR_...  with the entity of YOUR installation.
+#  Do NOT change the names hestia_oil_*  and  script.hestia_oil_purchase - the card looks for these exact names.
+#
+#  YAML RULE: a file may contain each top-level key (input_number: ...) only ONCE.
+#  If you already have  input_number:  add the items below UNDER it, do not paste a second one.
+# ======================================================================
+
+
+# ----------------------------------------------------------------------
+# A) THE NUMBERS  ->  configuration.yaml, UNDER your existing  input_number:
+#    Then: Developer tools > YAML > Check configuration > reload "Input number"
+#    (or restart Home Assistant).
+# ----------------------------------------------------------------------
+input_number:
+  hestia_oil_gph:
+    name: "Hestia: nozzle (GPH)"
+    min: 0.3
+    max: 3
+    step: 0.05
+    mode: box
+  hestia_oil_cost_today:
+    name: "Hestia: oil cost today"
+    min: 0
+    max: 1000
+    step: 0.01
+    unit_of_measurement: "€"
+    mode: box
+  hestia_oil_cost_month:
+    name: "Hestia: oil cost this month"
+    min: 0
+    max: 10000
+    step: 0.01
+    unit_of_measurement: "€"
+    mode: box
+  hestia_oil_avg_price:
+    name: "Hestia: average oil price"
+    min: 0
+    max: 5
+    step: 0.001
+    unit_of_measurement: "€/L"
+    mode: box
+  hestia_oil_stock:
+    name: "Hestia: oil in the tank (estimate)"
+    min: 0
+    max: 5000
+    step: 0.1
+    unit_of_measurement: "L"
+    mode: box
+  hestia_oil_buy_litres:
+    name: "Hestia: new purchase - litres"
+    min: 0
+    max: 3000
+    step: 10
+    unit_of_measurement: "L"
+    mode: box
+  hestia_oil_buy_price:
+    name: "Hestia: new purchase - price"
+    min: 0
+    max: 5
+    step: 0.01
+    unit_of_measurement: "€/L"
+    mode: box
+
+# FIRST VALUES (once, on the card or in Settings > Devices > Helpers):
+#   Nozzle (GPH) = the number written on your burner nozzle (ask your technician).
+#   Oil in the tank = your best guess of the litres now.   Average price = what you paid per litre.
+#   NOTE: the GPH on the nozzle is measured at 7 bar. A real pump at 10-12 bar burns 20-30 % MORE.
+#   After your first real purchase compare the estimate with the truth and adjust the GPH.
+
+
+# ----------------------------------------------------------------------
+# B) THE PURCHASE SCRIPT  (the green button "Register purchase")
+#    Settings > Automations & Scenes > TAB "Scripts" (not Automations!) > Add script >
+#    Create new script > the three dots > Edit in YAML > delete what is there and paste ONLY this
+#    (it is a mapping: no "- " at the start).
+#    The script name must stay EXACTLY "Hestia oil purchase" (it becomes script.hestia_oil_purchase).
+#    It adds the litres to the tank and calculates the new weighted average price.
+#    The card puts "new purchase litres" back to 0 after you press the button, so you cannot press twice by mistake.
+# ----------------------------------------------------------------------
+# alias: Hestia oil purchase
+# mode: single
+# sequence:
+#   - variables:
+#       lit: "{{ states('input_number.hestia_oil_buy_litres') | float(0) }}"
+#       pr: "{{ states('input_number.hestia_oil_buy_price') | float(0) }}"
+#       stock: "{{ states('input_number.hestia_oil_stock') | float(0) }}"
+#       avg: "{{ states('input_number.hestia_oil_avg_price') | float(0) }}"
+#   - condition: template
+#     value_template: "{{ lit > 0 and pr > 0 }}"
+#   - action: input_number.set_value
+#     target:
+#       entity_id: input_number.hestia_oil_avg_price
+#     data:
+#       value: "{{ ((stock * avg + lit * pr) / (stock + lit)) | round(3) }}"
+#   - action: input_number.set_value
+#     target:
+#       entity_id: input_number.hestia_oil_stock
+#     data:
+#       value: "{{ [stock + lit, 5000] | min }}"
+#   - action: input_number.set_value
+#     target:
+#       entity_id: input_number.hestia_oil_buy_litres
+#     data:
+#       value: 0
+
+
+# ----------------------------------------------------------------------
+# C) AUTOMATION 1 - every minute that the boiler burns: add cost, take litres from the tank
+#    Settings > Automations & Scenes > Automations > Create automation > Create new > three dots >
+#    Edit in YAML > delete what is there and paste ONLY the text below (without the leading "# ").
+#    Replace the three YOUR_... entities.  Litres are rounded to 3 decimals on purpose
+#    (with fewer decimals the tank number would never go down). The cost is rounded to 4 decimals for the same reason.
+# ----------------------------------------------------------------------
+# alias: "Hestia: oil - log every minute"
+# description: "Burning = relay 6 ON and heat demand, or relay 7 (Turbo) ON."
+# mode: single
+# triggers:
+#   - trigger: time_pattern
+#     minutes: "/1"
+# conditions:
+#   - condition: or
+#     conditions:
+#       - condition: and
+#         conditions:
+#           - condition: state
+#             entity_id: switch.YOUR_RELAY_6
+#             state: "on"
+#           - condition: state
+#             entity_id: binary_sensor.hestia_heating_demand
+#             state: "on"
+#       - condition: state
+#         entity_id: switch.YOUR_RELAY_7
+#         state: "on"
+# actions:
+#   - variables:
+#       litres: "{{ states('input_number.hestia_oil_gph') | float(0) * 3.785 / 60 }}"
+#       price: "{{ states('input_number.hestia_oil_avg_price') | float(0) }}"
+#   - action: input_number.set_value
+#     target:
+#       entity_id: input_number.hestia_oil_cost_today
+#     data:
+#       value: "{{ ((states('input_number.hestia_oil_cost_today') | float(0)) + litres * price) | round(4) }}"
+#   - action: input_number.set_value
+#     target:
+#       entity_id: input_number.hestia_oil_cost_month
+#     data:
+#       value: "{{ ((states('input_number.hestia_oil_cost_month') | float(0)) + litres * price) | round(4) }}"
+#   - action: input_number.set_value
+#     target:
+#       entity_id: input_number.hestia_oil_stock
+#     data:
+#       value: "{{ [ (states('input_number.hestia_oil_stock') | float(0)) - litres, 0 ] | max | round(3) }}"
+#
+# IF YOU HAVE A REAL BURNER SENSOR (flue-gas temperature, current clamp, flame sensor):
+# replace the whole "conditions:" part with a single condition on that sensor,
+# for example  condition: state / entity_id: binary_sensor.YOUR_FLAME / state: "on".
+# Then the estimate follows the real flame and not the command.
+
+
+# ----------------------------------------------------------------------
+# D) AUTOMATIONS 2 and 3 - reset "today" at midnight and "this month" on the 1st
+#    Same way as C (two more automations, one YAML each).
+# ----------------------------------------------------------------------
+#
+# ---- paste the next automation SEPARATELY (a new automation, its own YAML) ----
+# alias: "Hestia: oil - reset today"
+# mode: single
+# triggers:
+#   - trigger: time
+#     at: "00:00:01"
+# actions:
+#   - action: input_number.set_value
+#     target:
+#       entity_id: input_number.hestia_oil_cost_today
+#     data:
+#       value: 0
+#
+# ---- and this one is ANOTHER automation, again separately ----
+# alias: "Hestia: oil - reset month"
+# mode: single
+# triggers:
+#   - trigger: time
+#     at: "00:00:05"
+# conditions:
+#   - condition: template
+#     value_template: "{{ now().day == 1 }}"
+# actions:
+#   - action: input_number.set_value
+#     target:
+#       entity_id: input_number.hestia_oil_cost_month
+#     data:
+#       value: 0

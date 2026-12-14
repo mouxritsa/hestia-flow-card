@@ -1,0 +1,45 @@
+# ======================================================================
+#  Hestia Flow Card - PHONE NOTIFICATION "the boiler is not heating up"  (v1.0.0)
+#  Made by Mouxritsa together with Claude
+# ======================================================================
+#  WHAT IT DOES
+#  Sends a message to your phone when the boiler has been "burning" for several minutes
+#  but the supply water is still colder than the circulator start temperature.
+#  Possible reasons: no oil, the burner locked out, a sensor problem.
+#  The card shows the same warning on the screen ("THE BOILER IS NOT HEATING UP").
+#  The card cannot send a message by itself - the card runs only in the browser - so this is an automation.
+#
+#  Needs: the Home Assistant app on your phone (it creates the  notify.mobile_app_...  service).
+#  Settings > Automations & Scenes > Automations > Create automation > Create new >
+#  the three dots > Edit in YAML > delete what is there and paste ONLY the text below
+#  (without the leading "# ").  Replace the YOUR_... entities.
+#
+#  - "minutes: 5"  : how long to wait. A cold start needs 3-5 minutes to pass 40 degrees,
+#                    so do not put less than 5 here or you will get false alarms.
+#  - "40"          : the same number as  circulator_on_temp  in the card.
+#  - notify.notify : sends to ALL your phones. For one phone use notify.mobile_app_YOUR_PHONE
+#                    (Developer tools > Actions > type "notify." to see the names).
+#  - It sends ONE message and no more, until the condition ends and starts again.
+#  - "float(999)"  : if the sensor is unavailable the condition is false - no false alarm.
+# ======================================================================
+
+# alias: "Hestia: the boiler is not heating up"
+# description: "Phone message when the boiler burns but the water does not get hot."
+# mode: single
+# triggers:
+#   - trigger: template
+#     value_template: >
+#       {% set burning = (is_state('switch.YOUR_RELAY_6', 'on')
+#                         and is_state('binary_sensor.hestia_heating_demand', 'on'))
+#                        or is_state('switch.YOUR_RELAY_7', 'on') %}
+#       {% set sup = states('sensor.YOUR_SUPPLY_TEMPERATURE') | float(999) %}
+#       {{ burning and sup < 40 }}
+#     for:
+#       minutes: 5
+# actions:
+#   - action: notify.notify
+#     data:
+#       title: "⚠️ Boiler"
+#       message: >
+#         The boiler has been burning for more than 5 minutes but the water is not heating up
+#         (supply {{ states('sensor.YOUR_SUPPLY_TEMPERATURE') }} °C). Check the burner.

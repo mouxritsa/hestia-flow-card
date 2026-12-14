@@ -1,6 +1,6 @@
 # Compensation, relays and Turbo - how and why
 
-**Hestia Flow Card v0.0.1** · first attempt, made by Mouxritsa together with Claude.
+**Hestia Flow Card v1.0.0** · first attempt, made by Mouxritsa together with Claude.
 
 This page explains the part that is **not** in the card: the Home Assistant helpers and automations that really control the boiler.
 The card only **shows** what happens. Everything here runs inside Home Assistant, so it keeps working when no browser is open.
@@ -166,29 +166,91 @@ A very good tool: in Home Assistant open the **History** page and put together `
 5. Restart Home Assistant: **Settings → System →** power icon (top right) **→ Restart Home Assistant**.
 6. After the restart look in **Developer tools → States**: you should see `sensor.hestia_target_temperature`, `binary_sensor.hestia_heating_demand` and `input_boolean.hestia_turbo`.
 
-The same text is in [`examples/1-configuration.yaml`](../examples/1-configuration.yaml):
+The current text is always in [`examples/1-configuration.yaml`](../examples/1-configuration.yaml) (copied here):
 
 ```yaml
 # ======================================================================
 #  Hestia Flow Card - what to add to your  configuration.yaml
-#  Version v0.0.1 - made by Mouxritsa together with Claude (first attempt)
+#  Version v1.0.0 - made by Mouxritsa together with Claude
 # ======================================================================
 #  Replace every  YOUR_...  with the entity of YOUR installation.
 #  Do NOT change the names  hestia_turbo, hestia_heating_demand,
-#  hestia_target_temperature  unless you also change them in the
-#  automations file and in the card.
+#  hestia_target_temperature, hestia_rad_*, hestia_cutoff
+#  unless you also change them in the automations file and in the card
+#  (the card finds the compensation helpers by these exact names).
 #  TIP: use "Find and replace" of your editor, the placeholders appear several times.
 #
 #  IMPORTANT: a YAML file may contain each top-level key only ONCE.
-#  If your configuration.yaml already has  input_boolean:  or  template:
+#  If your configuration.yaml already has  input_boolean:  input_number:  or  template:
 #  do NOT paste a second one - add the items below under the existing key.
+#
+#  This file is for LEVEL 2 and 3 (radiators, relays, Turbo) - see README "What do I need?".
+#  LEVEL 1 (only look) needs nothing from this file.
+#  LEVEL 4 (underfloor heating) is in a separate file: 5-underfloor.yaml
 # ======================================================================
 
-# ---- 1) A switch for the Turbo button of the card --------------------
+# ---- 1) Helper: the Turbo button ----
 input_boolean:
   hestia_turbo:
     name: Boiler Turbo (hot-water tank)
     icon: mdi:rocket-launch
+
+# ---- 1b) NEW in v0.0.3: the compensation numbers as helpers ----
+#  The card shows them in the Compensation panel under the boiler and changes them with the - / + buttons.
+#  The template sensor in step 2b reads them, so you never have to edit code to tune the curve.
+#  FIRST TIME: the helpers start at their minimum. Set the starting values once on the card
+#  (or in Settings > Devices > Helpers). Suggested: radiators base 75, slope 2.0, shift 3.0,
+#  minimum 55, maximum 70 - cut-off 22, return margin 8. Home Assistant remembers your values after a restart.
+input_number:
+  hestia_rad_base:
+    name: Hestia radiators - base
+    min: 30
+    max: 90
+    step: 1
+    unit_of_measurement: "°C"
+    mode: box
+  hestia_rad_slope:
+    name: Hestia radiators - slope
+    min: 0
+    max: 4
+    step: 0.1
+    mode: box
+  hestia_rad_shift:
+    name: Hestia radiators - shift
+    min: 0
+    max: 6
+    step: 0.5
+    mode: box
+  hestia_rad_min:
+    name: Hestia radiators - minimum water
+    min: 30
+    max: 80
+    step: 1
+    unit_of_measurement: "°C"
+    mode: box
+  hestia_rad_max:
+    name: Hestia radiators - maximum water
+    min: 40
+    max: 85
+    step: 1
+    unit_of_measurement: "°C"
+    mode: box
+  hestia_cutoff:
+    name: Hestia outdoor cut-off
+    min: 10
+    max: 30
+    step: 0.5
+    unit_of_measurement: "°C"
+    mode: box
+  # Relay 6 (boiler enable): the boiler stops when the RETURN water reaches (target minus this).
+  # 8 = the old fixed value. 0 = stops only when the return reaches the target. The automation reads it.
+  hestia_off_margin:
+    name: Hestia return margin
+    min: 0
+    max: 10
+    step: 1
+    unit_of_measurement: "°C"
+    mode: box
 
 # ---- 2) Two helper entities (template) --------------------------------
 template:
@@ -212,20 +274,24 @@ template:
   # 2b) The compensation: "how hot should the boiler water be right now?"
   #     -> use it as  target_temp  in the card, and in the relay-6 automation.
   #     0 means "do not heat".   Read docs/COMPENSATION.md to understand and tune it.
+  #     One curve, for radiators. (Underfloor heating is level 4: see 5-underfloor.yaml.)
+  #     The numbers come from the helpers of step 1b (the value after  float(...)  is only
+  #     a fallback if a helper is missing).
   - sensor:
       - name: "Hestia Target Temperature"
         unique_id: hestia_target_temperature
         unit_of_measurement: "°C"
         device_class: temperature
         state: >
-          {# ---------- numbers you can change (see docs/COMPENSATION.md) ---------- #}
-          {% set base      = 75   %}  {# water temperature when it is 0 °C outside, before the room setpoint shift #}
-          {% set slope     = 2.0  %}  {# °C of water for every 1 °C colder outside (the "heating curve") #}
-          {% set shift     = 3.0  %}  {# °C of water for every 1 °C the room setpoint is above 21 °C #}
-          {% set min_water = 55   %}  {# never ask for less than this when heating (protects a simple boiler) #}
-          {% set max_water = 70   %}  {# never ask for more than this #}
-          {% set cutoff    = 22.0 %}  {# at or above this outdoor temperature no heating is requested #}
-          {# ------------------------------------------------------------------------ #}
+          {# ================= RADIATOR curve (see docs/COMPENSATION.md) ================= #}
+          {% set base      = states('input_number.hestia_rad_base')  | float(75)   %}  {# water temperature when it is 0 °C outside, before the room setpoint shift #}
+          {% set slope     = states('input_number.hestia_rad_slope') | float(2.0)  %}  {# °C of water for every 1 °C colder outside (the "heating curve") #}
+          {% set shift     = states('input_number.hestia_rad_shift') | float(3.0)  %}  {# °C of water for every 1 °C the room setpoint is above 21 °C #}
+          {% set min_water = states('input_number.hestia_rad_min')   | float(55)   %}  {# never ask for less than this when heating (protects a simple boiler) #}
+          {% set max_water = states('input_number.hestia_rad_max')   | float(70)   %}  {# never ask for more than this #}
+          {# =================================== common =================================== #}
+          {% set cutoff    = states('input_number.hestia_cutoff')    | float(22.0) %}  {# at or above this outdoor temperature no heating is requested #}
+          {# ============================================================================== #}
           {# { put your outdoor temperature sensor here } #}
           {% set t_out = states('sensor.YOUR_OUTDOOR_TEMPERATURE') | float(15) %}
           {# { put your room thermostat (climate) here } #}
@@ -263,12 +329,12 @@ Alternative without files: **Settings → Automations & scenes → Create automa
 
 > **Important:** make sure **no other automation** switches the same relay 6. Two automations that fight over the same relay make the boiler start and stop. If you had an older automation for the boiler relay, delete it or turn it off.
 
-The same text is in [`examples/2-automations.yaml`](../examples/2-automations.yaml):
+The current text is always in [`examples/2-automations.yaml`](../examples/2-automations.yaml) (copied here):
 
 ```yaml
 # ======================================================================
 #  Hestia Flow Card - what to add to your  automations.yaml
-#  Version v0.0.1 - made by Mouxritsa together with Claude (first attempt)
+#  Version v1.0.0 - made by Mouxritsa together with Claude
 # ======================================================================
 #  Replace every  YOUR_...  with the entity of YOUR installation.
 #  Paste the two automations below at the END of automations.yaml
@@ -296,7 +362,8 @@ The same text is in [`examples/2-automations.yaml`](../examples/2-automations.ya
   variables:
     # ---------- numbers you can change (see docs/COMPENSATION.md) ----------
     on_margin: 2        # start when supply is this many °C below the target
-    off_return_margin: 8   # stop when the RETURN water reaches (target minus this many °C)
+    # stop when the RETURN water reaches (target minus this many °C). Changed from the card (helper input_number.hestia_off_margin); 8 if the helper is missing
+    off_return_margin: "{{ states('input_number.hestia_off_margin') | float(8) }}"
     safety_margin: 10   # stop at once if supply is this many °C ABOVE the target
     hard_limit: 75      # stop at once above this supply temperature (°C)
     min_on: 600         # the boiler stays on at least this many seconds
@@ -354,7 +421,9 @@ The same text is in [`examples/2-automations.yaml`](../examples/2-automations.ya
 # ---- 2) Relay 7: the Turbo button (hot-water tank) -----------------------
 #  Only needed if you wired relay 7 in PARALLEL with the thermostat to force the boiler on.
 #  Turbo is refused while the house asks for heat, stops above 70 °C, when the supply sensor
-#  is lost, and after 60 minutes.
+#  is lost, and after 60 minutes. NEW in v0.0.4: if the house starts asking for heat while Turbo
+#  is running, Turbo is handed over to the heating: relay 6 is switched ON first, then relay 7 and
+#  the Turbo button are switched OFF, so the boiler never stops in between.
 - id: hestia_turbo_relay7
   alias: 'Hestia: Turbo (relay 7)'
   description: Turbo for the hot-water tank. Safe limits - 70 °C, sensor lost, 60 minutes.
@@ -384,6 +453,13 @@ The same text is in [`examples/2-automations.yaml`](../examples/2-automations.ya
     for:
       minutes: 60
     id: timeout
+  - trigger: state
+    entity_id: binary_sensor.hestia_heating_demand
+    to: 'on'
+    for:
+      # 10 seconds protects you from a thermostat that flickers. You can lower it to 5.
+      seconds: 10
+    id: house_heat
   actions:
   - choose:
     # Turbo requested and allowed
@@ -420,6 +496,26 @@ The same text is in [`examples/2-automations.yaml`](../examples/2-automations.ya
       - condition: trigger
         id: turbo_off
       sequence:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.YOUR_RELAY_7_TURBO
+    # The house asks for heat while Turbo runs -> hand over to the heating (the boiler keeps burning)
+    - conditions:
+      - condition: trigger
+        id: house_heat
+      # only when Turbo is really running (the trigger also fires when Turbo is off)
+      - condition: state
+        entity_id: input_boolean.hestia_turbo
+        state: 'on'
+      sequence:
+      # If you do NOT use the relay 6 automation, delete this first action.
+      - action: switch.turn_on
+        target:
+          # { your relay 6 switch (boiler enable) }
+          entity_id: switch.YOUR_RELAY_6_BOILER_ENABLE
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.hestia_turbo
       - action: switch.turn_off
         target:
           entity_id: switch.YOUR_RELAY_7_TURBO

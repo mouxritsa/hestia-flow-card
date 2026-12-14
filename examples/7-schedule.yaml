@@ -1,0 +1,456 @@
+# ======================================================================
+#  Hestia Flow Card - TIME SCHEDULE panel  (v1.0.0)
+#  Made by Mouxritsa together with Claude
+# ======================================================================
+#  WHAT IT DOES
+#  You choose, on the card, up to 8 "zones": at this time -> this room temperature.
+#  There are THREE completely independent programs. Each one has its OWN number of zones
+#  (1 to 8) and its OWN times and temperatures:
+#      "7 DAYS"            = one program, the same every day (Monday-Sunday)
+#      "5 + 2" / Mon-Fri   = the program for Monday-Friday
+#      "5 + 2" / Sat-Sun   = the program for Saturday-Sunday
+#  Switching between "7 DAYS" and "5 + 2" loses nothing: every program keeps its own values.
+#  The CARD only shows and edits the numbers. An AUTOMATION (part C) does the work:
+#  every minute it checks if a zone starts and then sets your room thermostat.
+#  It sets the temperature ONCE, when the zone starts - so you can still change the
+#  thermostat by hand afterwards, until the next zone.
+#
+#  THE FIRST TIME you must do 3 things (A, B, C). Replace every YOUR_... with your own entity.
+#  Do NOT change the names hestia_sch_*  - the card looks for these exact names.
+#
+#  YAML RULE: a file may contain each top-level key only ONCE.
+#  You probably already have  input_number:  - add the items UNDER it. The same for input_boolean: / input_select:
+#
+#  TIME is stored as MINUTES FROM MIDNIGHT (the card shows it as 06:30). 06:30 = 390. Step 15 minutes.
+# ======================================================================
+
+
+# ----------------------------------------------------------------------
+# A) THE SWITCH AND THE MODE  ->  configuration.yaml (under your existing keys)
+# ----------------------------------------------------------------------
+input_boolean:
+  hestia_sch_on:
+    name: "Hestia schedule: on"
+    icon: mdi:calendar-clock
+
+input_select:
+  hestia_sch_mode:
+    name: "Hestia schedule: mode"
+    # IMPORTANT: the options must be exactly  "7"  and  "5+2"  (with the quotes!).
+    options:
+      - "7"
+      - "5+2"
+    icon: mdi:calendar-week
+
+
+# ----------------------------------------------------------------------
+# B) THE NUMBERS  ->  configuration.yaml, UNDER your existing  input_number:
+#    Then: Developer tools > YAML > Check configuration > reload "Input number".
+#    Names:  d7 = the "7 DAYS" program,  mf = Monday-Friday,  ss = Saturday-Sunday.
+#    hestia_sch_n_<program>        = how many zones this program has (1-8)
+#    hestia_sch_<program>_<i>_time = start time of zone i (minutes from midnight)
+#    hestia_sch_<program>_<i>_temp = room temperature of zone i
+#    FIRST VALUES: every program starts with 1 zone, at 00:00 and 10 degrees.
+#    >>> Set your times and temperatures on the card BEFORE you switch the schedule ON. <<<
+# ----------------------------------------------------------------------
+input_number:
+  hestia_sch_n_d7:
+    name: "Hestia schedule 7 days: how many zones"
+    min: 1
+    max: 8
+    step: 1
+    mode: box
+  hestia_sch_n_mf:
+    name: "Hestia schedule Mon-Fri: how many zones"
+    min: 1
+    max: 8
+    step: 1
+    mode: box
+  hestia_sch_n_ss:
+    name: "Hestia schedule Sat-Sun: how many zones"
+    min: 1
+    max: 8
+    step: 1
+    mode: box
+  hestia_sch_d7_1_time:
+    name: "Hestia schedule 7 days zone 1 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_d7_1_temp:
+    name: "Hestia schedule 7 days zone 1 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_d7_2_time:
+    name: "Hestia schedule 7 days zone 2 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_d7_2_temp:
+    name: "Hestia schedule 7 days zone 2 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_d7_3_time:
+    name: "Hestia schedule 7 days zone 3 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_d7_3_temp:
+    name: "Hestia schedule 7 days zone 3 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_d7_4_time:
+    name: "Hestia schedule 7 days zone 4 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_d7_4_temp:
+    name: "Hestia schedule 7 days zone 4 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_d7_5_time:
+    name: "Hestia schedule 7 days zone 5 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_d7_5_temp:
+    name: "Hestia schedule 7 days zone 5 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_d7_6_time:
+    name: "Hestia schedule 7 days zone 6 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_d7_6_temp:
+    name: "Hestia schedule 7 days zone 6 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_d7_7_time:
+    name: "Hestia schedule 7 days zone 7 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_d7_7_temp:
+    name: "Hestia schedule 7 days zone 7 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_d7_8_time:
+    name: "Hestia schedule 7 days zone 8 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_d7_8_temp:
+    name: "Hestia schedule 7 days zone 8 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_mf_1_time:
+    name: "Hestia schedule Mon-Fri zone 1 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_mf_1_temp:
+    name: "Hestia schedule Mon-Fri zone 1 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_mf_2_time:
+    name: "Hestia schedule Mon-Fri zone 2 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_mf_2_temp:
+    name: "Hestia schedule Mon-Fri zone 2 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_mf_3_time:
+    name: "Hestia schedule Mon-Fri zone 3 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_mf_3_temp:
+    name: "Hestia schedule Mon-Fri zone 3 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_mf_4_time:
+    name: "Hestia schedule Mon-Fri zone 4 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_mf_4_temp:
+    name: "Hestia schedule Mon-Fri zone 4 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_mf_5_time:
+    name: "Hestia schedule Mon-Fri zone 5 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_mf_5_temp:
+    name: "Hestia schedule Mon-Fri zone 5 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_mf_6_time:
+    name: "Hestia schedule Mon-Fri zone 6 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_mf_6_temp:
+    name: "Hestia schedule Mon-Fri zone 6 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_mf_7_time:
+    name: "Hestia schedule Mon-Fri zone 7 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_mf_7_temp:
+    name: "Hestia schedule Mon-Fri zone 7 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_mf_8_time:
+    name: "Hestia schedule Mon-Fri zone 8 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_mf_8_temp:
+    name: "Hestia schedule Mon-Fri zone 8 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_ss_1_time:
+    name: "Hestia schedule Sat-Sun zone 1 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_ss_1_temp:
+    name: "Hestia schedule Sat-Sun zone 1 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_ss_2_time:
+    name: "Hestia schedule Sat-Sun zone 2 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_ss_2_temp:
+    name: "Hestia schedule Sat-Sun zone 2 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_ss_3_time:
+    name: "Hestia schedule Sat-Sun zone 3 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_ss_3_temp:
+    name: "Hestia schedule Sat-Sun zone 3 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_ss_4_time:
+    name: "Hestia schedule Sat-Sun zone 4 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_ss_4_temp:
+    name: "Hestia schedule Sat-Sun zone 4 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_ss_5_time:
+    name: "Hestia schedule Sat-Sun zone 5 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_ss_5_temp:
+    name: "Hestia schedule Sat-Sun zone 5 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_ss_6_time:
+    name: "Hestia schedule Sat-Sun zone 6 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_ss_6_temp:
+    name: "Hestia schedule Sat-Sun zone 6 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_ss_7_time:
+    name: "Hestia schedule Sat-Sun zone 7 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_ss_7_temp:
+    name: "Hestia schedule Sat-Sun zone 7 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  hestia_sch_ss_8_time:
+    name: "Hestia schedule Sat-Sun zone 8 time"
+    min: 0
+    max: 1425
+    step: 15
+    mode: box
+    unit_of_measurement: "min"
+  hestia_sch_ss_8_temp:
+    name: "Hestia schedule Sat-Sun zone 8 temperature"
+    min: 10
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+
+
+# ----------------------------------------------------------------------
+# C) THE AUTOMATION
+#    Settings > Automations & Scenes > Automations > Create automation > Create new >
+#    the three dots > Edit in YAML > delete what is there and paste ONLY the text below
+#    (without the leading "# ").
+#    >>> CHANGE  climate.YOUR_ROOM_THERMOSTAT  to YOUR room thermostat
+#    >>> (the same entity as  climate_entity  in the card).
+#    TIP: do not name a variable  n  or  y  or  no  or  on - YAML reads them as true/false.
+# ----------------------------------------------------------------------
+# alias: "Hestia: time schedule"
+# description: "Sets the room thermostat when a zone starts."
+# mode: single
+# triggers:
+#   - trigger: time_pattern
+#     minutes: "/1"
+# conditions:
+#   - condition: state
+#     entity_id: input_boolean.hestia_sch_on
+#     state: "on"
+# actions:
+#   - variables:
+#       mode: "{{ states('input_select.hestia_sch_mode') }}"
+#       k: "{{ 'd7' if mode != '5+2' else ('ss' if now().weekday() >= 5 else 'mf') }}"
+#       cnt: "{{ states('input_number.hestia_sch_n_' ~ k) | float(1) | int }}"
+#       nowm: "{{ now().hour * 60 + now().minute }}"
+#       temp: >
+#         {% set ns = namespace(t=0) %}
+#         {% for i in range(1, cnt + 1) %}
+#           {% if (states('input_number.hestia_sch_' ~ k ~ '_' ~ i ~ '_time') | float(-1) | int) == nowm %}
+#             {% set ns.t = states('input_number.hestia_sch_' ~ k ~ '_' ~ i ~ '_temp') | float(0) %}
+#           {% endif %}
+#         {% endfor %}
+#         {{ ns.t }}
+#   - condition: template
+#     value_template: "{{ temp | float(0) > 0 }}"
+#   - action: climate.set_temperature
+#     target:
+#       entity_id: climate.YOUR_ROOM_THERMOSTAT
+#     data:
+#       temperature: "{{ temp | float }}"
+#
+# TEST: set a zone 3-4 minutes after the present time with a temperature different from the thermostat,
+# switch the schedule ON on the card, wait. Then open the automation > Traces: the last step must be
+# climate.set_temperature. If it stops earlier, the trace shows where.
