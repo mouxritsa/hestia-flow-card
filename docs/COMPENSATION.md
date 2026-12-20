@@ -1,6 +1,6 @@
 # Compensation, relays and Turbo - how and why
 
-**Hestia Flow Card v1.0.0** · first attempt, made by Mouxritsa together with Claude.
+**Hestia Flow Card v1.0.1** · first attempt, made by Mouxritsa together with Claude.
 
 This page explains the part that is **not** in the card: the Home Assistant helpers and automations that really control the boiler.
 The card only **shows** what happens. Everything here runs inside Home Assistant, so it keeps working when no browser is open.
@@ -21,6 +21,8 @@ The card only **shows** what happens. Everything here runs inside Home Assistant
 10. [Frequently asked questions](#10-frequently-asked-questions)
 
 ---
+
+> **New in v1.0.1 (with `theme: glass`):** tap the **title** of the compensation panel to open a window with the curve and big buttons for every value (good for a phone or a tablet). The values are applied only when you press **APPLY**. The + / - buttons on the card stay as they were.
 
 ## 1. The idea in one minute
 
@@ -171,7 +173,7 @@ The current text is always in [`examples/1-configuration.yaml`](../examples/1-co
 ```yaml
 # ======================================================================
 #  Hestia Flow Card - what to add to your  configuration.yaml
-#  Version v1.0.0 - made by Mouxritsa together with Claude
+#  Version v1.0.1 - made by Mouxritsa together with Claude
 # ======================================================================
 #  Replace every  YOUR_...  with the entity of YOUR installation.
 #  Do NOT change the names  hestia_turbo, hestia_heating_demand,
@@ -334,7 +336,7 @@ The current text is always in [`examples/2-automations.yaml`](../examples/2-auto
 ```yaml
 # ======================================================================
 #  Hestia Flow Card - what to add to your  automations.yaml
-#  Version v1.0.0 - made by Mouxritsa together with Claude
+#  Version v1.0.1 - made by Mouxritsa together with Claude
 # ======================================================================
 #  Replace every  YOUR_...  with the entity of YOUR installation.
 #  Paste the two automations below at the END of automations.yaml

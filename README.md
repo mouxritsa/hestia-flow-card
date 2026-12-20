@@ -1,11 +1,11 @@
 # Hestia Flow Card
 
-**Version v1.0.0** · A full-screen, animated flow card for a **heating boiler** in Home Assistant.
+**Version v1.0.1** · A full-screen, animated flow card for a **heating boiler** in Home Assistant.
 
 🇬🇷 **Ελληνικός οδηγός / Greek guide: [README.el.md](README.el.md)**
 
 <p align="center">
-  <img src="docs/preview-full.png" alt="Hestia Flow Card v1.0.0 on a wide screen: boiler, controls and oil cost on the left; compensation, time schedule and temperature chart on the right" width="100%">
+  <img src="docs/preview-full.png" alt="Hestia Flow Card v1.0.1 on a wide screen: boiler, controls and oil cost on the left; compensation, time schedule and temperature chart on the right" width="100%">
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@
 </p>
 
 > ### ⚠️ This is my first attempt
-> This is the **first card I have ever made** (it started as version 0.0.1, and this is version 1.0.0).
+> This is the **first card I have ever made** (it started as version 0.0.1, and this is version 1.0.1).
 > It works in my own boiler room, but your installation is different from mine, so something may not work for you.
 > Please open an **Issue** on GitHub and tell me what happened - I will try to fix it in future versions.
 >
@@ -57,6 +57,7 @@
 18. [Big screens, two columns](#big-screens-two-columns)
 19. [Weather](#weather)
 20. [ESP32 controller (optional)](#esp32-controller-optional)
+    (new in v1.0.1: [Glass style, windows and rooms](#glass-style-windows-and-rooms))
 21. [Troubleshooting](#troubleshooting)
 22. [Changelog](#changelog)
 23. [Support](#support)
@@ -71,6 +72,7 @@ The card draws your boiler room as a live picture:
 - **The boiler** with a flame, the **supply** (outlet) and **return** (inlet) water temperatures and, optionally, the temperature of the boiler body.
 - The **outdoor temperature** and, in the middle at the top, the **current weather** as a **free animated picture** (sun, clouds, rain, snow, fog, wind, thunderstorm, moon at night). The weather is found **automatically for your location** - see [Weather](#weather).
 - A **compensation panel**: the heating curve drawn live, with **+ / -** buttons to change it from the card, and a **return margin** (0-10 °C) that tells you in degrees when the boiler switches off (for example `62 - 8 = 54 °C`) - see [Compensation panel](#compensation-panel).
+- **New in v1.0.1:** a **glass style** in dark orange (`theme: glass`) with **6 colour tones** (`accent`); a **thermostat window** (tap the thermostat box: vertical thermometer, 0.5° steps, three quick buttons, APPLY); **windows for the compensation and the schedule** (tap the title, change the values with big buttons, they are applied only with APPLY); up to **8 room tiles** (temperature, humidity, sensor battery); a **tooltip on the chart**; a **RESET** button for the oil data. Details: [Glass style, windows and rooms](#glass-style-windows-and-rooms).
 - **New in v1.0.0:** the **ΔT badge** (supply minus return) and a **start-up warning** when the boiler burns but the water does not heat up; an **oil cost panel** (cost today / this month, average price, litres left in the tank); a **time schedule** (hour → room temperature, up to 8 zones, "7 days" or "5 + 2"); a **temperature chart** (6 h / 24 h / 7 days). On a wide screen the card uses **two columns** and fits the window height.
 - The **pipes** with moving water: red when hot water goes out, blue when it comes back.
 - The **circulator pump**, which is drawn spinning only when the supply water is hot enough.
@@ -151,18 +153,20 @@ Your sensors can have any names. In this guide, **`{ put your ... here }`** or *
 
 ## Installation
 
-**Requirements:** a recent Home Assistant (2024.10 or newer is needed for the YAML examples), and for Option A [HACS](https://hacs.xyz) must already be installed.
+**Requirements:** a recent Home Assistant (2024.10 or newer is needed for the YAML examples), and for Option A the **Marketplace** of Home Assistant (2026.11 or newer) or, on older versions, [HACS](https://hacs.xyz).
 
-### Option A - HACS (recommended)
+### Option A - Marketplace / HACS (recommended)
 
-1. In Home Assistant open **HACS**.
+Since Home Assistant **2026.11** HACS is built into Home Assistant and is called the **Marketplace** (same catalog, same repositories). Older Home Assistant versions still use HACS.
+
+1. Home Assistant 2026.11 or newer: open **Settings → Marketplace** (the first time you must accept the risk message). Older versions: open **HACS**.
 2. Search for **Hestia Flow Card** and open it.
-3. Click **Download**.
+3. Click **Download** (or *Install*).
 4. Refresh the browser with **Ctrl+F5** (on a phone: close and open the app).
 
-> HACS adds the resource automatically if your dashboards are in the normal (UI) mode. If you use dashboards in YAML mode, add the resource yourself: URL `/hacsfiles/hestia-flow-card/hestia-flow-card.js`, type *JavaScript module*.
+> The Marketplace / HACS adds the resource automatically if your dashboards are in the normal (UI) mode. If you use dashboards in YAML mode, add the resource yourself: URL `/local/community/hestia-flow-card/hestia-flow-card.js` (older HACS: `/hacsfiles/hestia-flow-card/hestia-flow-card.js`, which still works), type *JavaScript module*.
 
-**If you do not find it in the search** (for example while the card is not yet in the default HACS list), add it as a custom repository:
+**If you do not find it in the search**, add it as a custom repository (in the Marketplace use its custom-repository option, see the Home Assistant Marketplace documentation; the steps below are for HACS):
 
 1. In HACS click the three dots **⋮** (top right) → **Custom repositories**.
 2. In *Repository* paste `https://github.com/mouxritsa/hestia-flow-card`.
@@ -254,6 +258,47 @@ All entities are chosen from lists in the visual editor. In YAML the names are:
 | `burner_entity` | any entity | - | Optional: a **real** burner sensor (flame, current, flue-gas temperature). Without it the card only knows the **commands**. See [Is the boiler really burning?](#is-the-boiler-really-burning) |
 | `burner_on_above` | number (°C) | `100` | Only when `burner_entity` is a **temperature** sensor: it counts as burning above this value |
 | `fit_height` | true / false | `true` | Wide screens: the whole card fits in the height of the window (no scroll bar at the side). `false` = normal height, you scroll |
+
+## Glass style, windows and rooms
+
+New in v1.0.1. The classic look is still the default; everything below is **optional**.
+
+![Glass style, dark orange](docs/preview-glass.png)
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `theme` | `classic` / `glass` | `classic` | `glass` = the dark-orange glass style, the thermostat window, the compensation and schedule windows |
+| `accent` | `orange` `cyan` `purple` `gold` `green` `pink` | `orange` | The colour tone of the glass style. The colours that mean something stay the same: blue = cold, red = hot, green = ok, the flame and the radiators |
+| `preset_night`, `preset_comfort`, `preset_warm` | number (°C) | `18`, `21`, `22` | The three quick buttons of the thermostat window |
+| `room1_name` ... `room8_name` | text | the sensor name | Name of the room tile |
+| `room1_temp` ... `room8_temp` | `sensor` | - | Temperature of the room. **A room appears only if you set this.** |
+| `room1_humidity` ... `room8_humidity` | `sensor` | - | Optional: humidity |
+| `room1_battery` ... `room8_battery` | `sensor` | - | Optional: battery of the sensor (red and ⚠ below 20 %) |
+
+Example:
+
+```yaml
+type: custom:hestia-flow-card
+theme: glass
+accent: cyan
+room1_name: Living room
+room1_temp: sensor.living_room_temperature
+room1_humidity: sensor.living_room_humidity
+room1_battery: sensor.living_room_battery
+room2_name: Bedroom
+room2_temp: sensor.bedroom_temperature
+```
+
+- **Thermostat window.** Tap the thermostat box (there are no + / - on it any more in the glass style). Move the thermometer or press − / + (0.5 °C steps), or one of the three quick buttons, and press **APPLY**. **CANCEL** changes nothing. It also shows the schedule line and the rooms.
+- **Compensation and schedule windows.** Tap the **title** (it has a small ✎). The + / - buttons on the card stay as they were, for the PC. In the window the buttons are big, good for a phone or a tablet. The compensation window draws the curve live with your new values. Nothing is sent to Home Assistant until you press **APPLY**; the changed values are shown in yellow.
+- **Rooms.** Between the two columns on a wide screen, under the drawing on a phone. They are **only an indication**: they do not change the heating. Colours: below 19.5 °C blue, up to 22.5 °C orange, above red.
+- **Chart tooltip.** Hover with the mouse or touch the chart: it shows the time and the values (target, supply, indoor, outdoor).
+- **Oil data reset.** Next to "LOG PURCHASE" there is a red **RESET** button. After a confirmation it sets to 0: cost today, cost this month, average price and litres in the tank. The nozzle (GPH) stays. Use it while you are finding the right nozzle value, then log your purchase again from the start. It needs no new helpers or scripts.
+- The card keeps your scroll position when it redraws itself (before, on a phone it could jump to the top).
+- The editor has fields for all the new options (colour, quick buttons, 8 rooms), in Greek, English and German.
+
+![Compensation window](docs/preview-popup-compensation.png)
+![Schedule window](docs/preview-popup-schedule.png)
 
 ## How the card behaves
 
@@ -420,6 +465,18 @@ If you still have a problem, open an **Issue** and write: what you see, your Hom
 
 ## Changelog
 
+- **v1.0.1** (complete list)
+  - **New look, optional:** glass style in dark orange (`theme: glass`, the classic look stays the default) with **6 colour tones** (`accent`: orange, cyan, purple, gold, green, pink). Colours that mean something (flame, radiators, blue = cold, red = hot, green = ok) do not change with the tone.
+  - **Thermostat window** (tap the thermostat box): vertical thermometer, big target number, − / + in 0.5° steps, 3 quick buttons (`preset_night` 18, `preset_comfort` 21, `preset_warm` 22), the schedule line and the rooms inside, **APPLY** / **CANCEL**. The value is sent only with APPLY. No + / - on the box any more in the glass style.
+  - **Compensation window** (tap the title): live curve and big buttons for base, slope, shift, minimum, maximum, cut-off and return margin. Applied only with APPLY. The + / - on the card are unchanged.
+  - **Schedule window** (tap the title): the three programs (7 days, Mon–Fri, Sat–Sun), number of zones, time and temperature of every zone with big buttons. Applied only with APPLY. Changed values are shown in yellow.
+  - **Up to 8 room tiles** (`room1_*` ... `room8_*`): name, temperature, humidity and sensor battery (red and ⚠ below 20 %). Indication only, they do not change the heating. Between the two columns on a wide screen, under the drawing on a phone.
+  - **Chart tooltip:** time and values (target, supply, indoor, outdoor) on hover or touch.
+  - **RESET button for the oil data** next to "LOG PURCHASE": today, month, average price and tank litres go to 0 after a confirmation. The nozzle stays. No new helpers are needed.
+  - **Fix:** the card keeps the scroll position when it redraws itself (on a phone it could jump to the top).
+  - **Fix:** the ΔT box stays green in every colour tone.
+  - **Editor:** fields for the new options, in Greek, English and German.
+  - **Docs:** installation now describes the **Marketplace** of Home Assistant 2026.11+ (HACS is built in and renamed), the resource path `/local/community/...`, new sections "Glass style, windows and rooms", new screenshots.
 - **v1.0.0** - the first complete version.
   - **ΔT badge** (supply − return) between the boiler and the blue pipe, and the **start-up warning** "THE BOILER IS NOT HEATING UP" (`warn_minutes`, `circulator_on_temp`).
   - **Oil cost panel**: cost today and this month, average price, litres in the tank, nozzle (GPH), new purchases with a weighted average price ([`6-oil-cost.yaml`](examples/6-oil-cost.yaml)).
@@ -448,13 +505,13 @@ If you still have a problem, open an **Issue** and write: what you see, your Hom
 
 ## Support
 
-Every contribution, big or small, is precious and encourages me to continue this open source adventure.
-
-Thank you to everyone who supports my work! 🙏
+If the card helps you, you can support my work:
 
 [![Revolut](https://img.shields.io/badge/Revolut-Support-0666EB?logo=revolut&logoColor=white)](https://revolut.me/konstab2pm)
 
+Every contribution, big or small, is precious and encourages me to continue this open source adventure.
 
+Thank you to everyone who supports my work! 🙏
 
 ## Credits and license
 

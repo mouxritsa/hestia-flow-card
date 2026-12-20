@@ -1,5 +1,5 @@
 /*
- * Hestia Flow Card  v1.0.0
+ * Hestia Flow Card  v1.0.1
  * A full-screen animated flow card for a heating boiler in Home Assistant.
  *
  * This is my FIRST attempt at a Home Assistant card - please be kind and
@@ -62,6 +62,10 @@
  *  show_schedule: true               # false = never show the time schedule panel (it needs the helpers and the automation of examples/)
  *  show_chart: true                  # false = never show the temperature chart (it uses the recorder history of the sensors above)
  *  chart_room_entity: sensor.xxx     # { optional: indoor temperature sensor for the chart. Without it the card takes the temperature from climate_entity }
+ *  theme: glass                      # { optional: "glass" = dark orange glass look, popup for the thermostat, tooltip in the chart. Not set = classic look }
+ *  room1_name: Living room           # { optional rooms (up to 8): room1_name, room1_temp, room1_humidity, room1_battery ... room8_* }
+ *  room1_temp: sensor.xxx            # { temperature sensor of the room; humidity and battery sensors are optional }
+ *  preset_night: 18                  # { glass theme: 3 quick buttons in the thermostat window (default 18 / 21 / 22) }
  *  fit_height: true                  # wide screens: fit the whole card in the window height (no side scrollbar). false = normal height, scroll
  * ======================================================================
  */
@@ -474,6 +478,139 @@ function lfcWxIcon(k, night) {
 // Ασφάλεια: κάθε κείμενο που έρχεται από τις ρυθμίσεις περνά από εδώ πριν μπει στο σχέδιο
 const lfcEsc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 
+// ---------- Στυλ «γυαλί» (theme: glass) και δωμάτια ----------
+const LFC_PT = {
+  el: { tap: "πάτα για ρύθμιση", target: "ΣΤΟΧΟΣ", heating: "🔥 Θερμαίνει", idle: "Σε αδράνεια", roomNow: "Δωμάτιο τώρα", apply: "ΕΦΑΡΜΟΓΗ", cancel: "ΑΚΥΡΟ", rooms: "ΔΩΜΑΤΙΑ", night: "🌙 Βράδυ", comfort: "🏠 Άνεση", warm: "☀️ Ζέστη", next: "Επόμενο", room: "δωμάτιο", reset: "ΜΗΔΕΝΙΣΜΟΣ", resetAsk: "Να μηδενιστούν ΟΛΑ τα δεδομένα πετρελαίου (σήμερα, μήνας, μέση τιμή, λίτρα στο ντεπόζιτο);\n\nΟ μπεκ δεν αλλάζει. Μετά καταχωρείς ξανά την αγορά σου από την αρχή.", close: "ΚΛΕΙΣΙΜΟ", day: "ΩΡΑ", tmp: "ΘΕΡΜ.", zon: "Ζώνες", curve: "Καμπύλη με τις νέες τιμές", glass: "Γυαλί (σκούρο πορτοκαλί)" },
+  en: { tap: "tap to adjust", target: "TARGET", heating: "🔥 Heating", idle: "Idle", roomNow: "Room now", apply: "APPLY", cancel: "CANCEL", rooms: "ROOMS", night: "🌙 Night", comfort: "🏠 Comfort", warm: "☀️ Warm", next: "Next", room: "room", reset: "RESET", resetAsk: "Reset ALL oil data (today, month, average price, litres in the tank)?\n\nThe nozzle stays as it is. Then log your purchase again from the start.", close: "CLOSE", day: "TIME", tmp: "TEMP", zon: "Zones", curve: "Curve with the new values", classic: "Classic", glass: "Glass (dark orange)" },
+  de: { tap: "zum Einstellen tippen", target: "ZIEL", heating: "🔥 Heizt", idle: "Bereit", roomNow: "Raum jetzt", apply: "ÜBERNEHMEN", cancel: "ABBRECHEN", rooms: "RÄUME", night: "🌙 Nacht", comfort: "🏠 Komfort", warm: "☀️ Warm", next: "Nächste", room: "Raum", reset: "ZURÜCKSETZEN", resetAsk: "ALLE Öl-Daten zurücksetzen (heute, Monat, Durchschnittspreis, Liter im Tank)?\n\nDie Düse bleibt. Danach den Kauf neu eintragen.", close: "SCHLIESSEN", day: "ZEIT", tmp: "TEMP", zon: "Zonen", curve: "Kurve mit den neuen Werten", classic: "Klassisch", glass: "Glas (dunkles Orange)" },
+};
+const LFC_ROOM_LBL = {
+  el: { group: "Δωμάτιο", name: "Όνομα", temp: "Θερμοκρασία (sensor)", humidity: "Υγρασία (sensor, προαιρετικό)", battery: "Μπαταρία αισθητήρα (sensor, προαιρετικό)" },
+  en: { group: "Room", name: "Name", temp: "Temperature (sensor)", humidity: "Humidity (sensor, optional)", battery: "Sensor battery (sensor, optional)" },
+  de: { group: "Raum", name: "Name", temp: "Temperatur (Sensor)", humidity: "Feuchte (Sensor, optional)", battery: "Sensor-Batterie (Sensor, optional)" },
+};
+const lfcRoomCol = (t) => (t === null ? "#8b949e" : t < 19.5 ? "#38b6ff" : t < 22.5 ? "#ffb347" : "#ff5a3a");
+// Αλλάζει τα χρώματα του κλασικού στυλ σε «γυαλί» σκούρο πορτοκαλί (μόνο ό,τι είναι γραφικά του πλαισίου)
+function lfcGlass(str) {
+  const R = [
+    ['fill="#0e1114"', 'fill="rgba(255,255,255,.07)"'],
+    ['fill="#171a1f"', 'fill="rgba(255,255,255,.06)"'],
+    ['fill="#14181d"', 'fill="rgba(255,255,255,.07)"'],
+    ['fill="#14171b"', 'fill="rgba(0,0,0,.28)"'],
+    ['fill="#0d1013"', 'fill="rgba(0,0,0,.30)"'],
+    ['stroke="#3a4048"', 'stroke="rgba(255,200,150,.30)"'],
+    ['stroke="#2c323a"', 'stroke="rgba(255,200,150,.18)"'],
+    ['fill="#13281d"', 'fill="rgba(255,122,26,.34)"'],
+    ['stroke="#38d27a"', 'stroke="#ff9d42"'],
+    ['fill="#38d27a"', 'fill="#ff9d42"'],
+    ['fill="#23282e" stroke="#4a5059"', 'fill="rgba(255,255,255,.10)" stroke="rgba(255,170,100,.75)"'],
+    ['fill="#e6edf3"', 'fill="#ffcf9f"'],
+    ["fill:#7dffb0;font:700", "fill:#fff0de;font:700"],
+    ["fill:#e6edf3", "fill:#ffe9d6"],
+    ["fill:#9aa4af", "fill:#c9a68c"],
+    ["fill:#aab4be", "fill:#e0c4ad"],
+    ["fill:#7a8591", "fill:#b9917a"],
+    ["fill:#c9d1d9", "fill:#e8c8ae"],
+  ];
+  let o = str;
+  R.forEach((p) => { o = o.split(p[0]).join(p[1]); });
+  return o;
+}
+
+// Αλλαγή τόνου χρώματος (accent) στο στυλ «γυαλί»: γυρίζει μόνο τα πορτοκαλί/ζεστά χρώματα του πλαισίου.
+// Τα χρώματα με νόημα (φλόγα, καλοριφέρ, μπλε=κρύο, κόκκινο=ζεστό, πράσινο=εντάξει) μένουν ως έχουν.
+const LFC_HUE = { orange: null, cyan: 190, purple: 275, gold: 46, green: 142, pink: 330 };
+function lfcTone(str, accent) {
+  const H = LFC_HUE[accent];
+  if (H == null) return str;
+  const d = H - 28;
+  const rot = (r, g, b) => {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+    let h = 0, sat = 0;
+    if (mx !== mn) {
+      const dd = mx - mn;
+      sat = l > 0.5 ? dd / (2 - mx - mn) : dd / (mx + mn);
+      h = mx === r ? (g - b) / dd + (g < b ? 6 : 0) : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4;
+      h *= 60;
+    }
+    h = (h + d + 360) % 360;
+    const q = l < 0.5 ? l * (1 + sat) : l + sat - l * sat, p = 2 * l - q;
+    const f = (t) => { t = (t + 360) % 360 / 360; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; };
+    const out = [f(h + 120), f(h), f(h - 120)].map((x) => Math.round(x * 255));
+    return out;
+  };
+  const hex = ["ff9d42", "ffcf9f", "ffd2a6", "ff7a1a", "ffb36b", "fff0de", "ffe9d6", "fff1e0", "fff4e6", "fff3e4", "b9917a", "c9a68c", "e8c8ae", "e0c4ad", "7a5238", "ffc24d"];
+  let o = str;
+  hex.forEach((h) => {
+    const rg = new RegExp("#" + h, "gi");
+    const v = [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    const n = rot(v[0], v[1], v[2]);
+    o = o.replace(rg, "#" + n.map((x) => x.toString(16).padStart(2, "0")).join(""));
+  });
+  o = o.replace(/rgba\((255,\s?122,\s?26|255,\s?200,\s?150|255,\s?170,\s?100|194,\s?56,\s?10|60,\s?34,\s?22|22,\s?12,\s?8|20,\s?10,\s?6|5,\s?2,\s?2|7,\s?4,\s?10),/g, (m, c) => { const a = c.split(",").map((x) => parseInt(x, 10)); const n = rot(a[0], a[1], a[2]); return "rgba(" + n.join(",") + ","; });
+  return o;
+}
+
+const LFC_POPCSS = `
+        *{box-sizing:border-box}
+        .ov{position:absolute;inset:0;background:rgba(5,2,2,.62);display:flex;align-items:center;justify-content:center;font-family:'Segoe UI',Roboto,sans-serif;color:#ffe9d6;overflow:auto;padding:12px}
+        .win{position:relative;width:min(760px,96vw);border-radius:26px;padding:26px 28px;background:radial-gradient(500px 300px at 20% 0%,rgba(255,122,26,.28),transparent 70%),linear-gradient(135deg,rgba(60,34,22,.96),rgba(22,12,8,.97));border:1px solid rgba(255,170,100,.45);box-shadow:0 0 60px rgba(255,122,26,.32),0 30px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.2)}
+        .hd{display:flex;justify-content:space-between;align-items:center}
+        .hd b{font-size:26px;font-weight:700;color:#ffd2a6;letter-spacing:.5px}
+        .x{font-size:28px;color:#b9917a;cursor:pointer;padding:0 6px;line-height:1}
+        .body{display:flex;gap:34px;margin-top:14px;align-items:center}
+        .bar{position:relative;flex:none;width:150px;height:440px}
+        .track{position:absolute;left:40px;top:0;bottom:0;width:62px;border-radius:31px;background:rgba(255,255,255,.07);border:2px solid rgba(255,200,150,.4);touch-action:none;cursor:pointer}
+        .fill{position:absolute;left:5px;right:5px;bottom:5px;border-radius:26px;background:linear-gradient(0deg,#ff3b00,#ffc24d);box-shadow:0 0 22px rgba(255,122,26,.6)}
+        .knob{position:absolute;left:50%;width:46px;height:46px;margin-left:-23px;margin-bottom:-23px;border-radius:50%;background:#fff4e6;border:6px solid #ff7a1a;box-shadow:0 0 18px rgba(255,122,26,.9)}
+        .tk{position:absolute;left:112px;font-size:12px;color:#b9917a;transform:translateY(50%);display:flex;align-items:center;gap:5px}
+        .tk i{display:block;width:12px;height:2px;background:#7a5238}
+        .rmk{position:absolute;left:-8px;font-size:11px;color:#38b6ff;transform:translateY(50%);white-space:nowrap}
+        .main{flex:1;text-align:center;min-width:0}
+        .lbl{font-size:12px;letter-spacing:3px;color:#b9917a}
+        .tv{font:700 96px 'DejaVu Sans Mono','Courier New',monospace;color:#fff3e4;text-shadow:0 0 36px rgba(255,122,26,.8);line-height:1.1}
+        .st{font-size:18px;color:#ff9d42;min-height:24px}
+        .rn{font-size:16px;color:#b9917a;margin-top:2px}.rn b{color:#ffcf9f}
+        .pmr{display:flex;justify-content:center;gap:28px;margin:16px 0 4px}
+        .pm{width:60px;height:60px;border-radius:50%;border:2px solid rgba(255,170,100,.75);background:rgba(255,255,255,.08);color:#ffcf9f;font-size:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 0 18px rgba(255,122,26,.35);user-select:none}
+        .pm:active{background:rgba(255,122,26,.35)}
+        .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:14px}
+        .chip{border-radius:12px;padding:9px 14px;font-size:15px;color:#e8c8ae;border:1px solid rgba(255,200,150,.25);background:rgba(255,255,255,.06);cursor:pointer}
+        .chip.a{background:rgba(255,122,26,.38);border-color:rgba(255,170,100,.85);color:#fff}
+        .nx{margin-top:14px;font-size:14px;color:#e8c8ae;border:1px solid rgba(255,200,150,.2);background:rgba(255,255,255,.05);border-radius:14px;padding:9px 12px}
+        .rl{margin-top:14px;display:flex;flex-direction:column;gap:6px;text-align:left}
+        .rr{display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid color-mix(in srgb,var(--rc) 45%,transparent)}
+        .rr .dt{width:11px;height:11px;border-radius:50%;background:var(--rc);box-shadow:0 0 9px var(--rc)}
+        .rr .nm{flex:1;font-size:15px;color:#e8c8ae;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .rr .hu{font-size:12px;color:#b9917a}.rr .tt{font:700 19px 'Courier New',monospace;color:var(--rc);min-width:68px;text-align:right}
+        .rr .bt{font-size:12px;color:#37e08a;min-width:58px;text-align:right}.rr .bt.low{color:#ff4d3a}
+        .act{display:flex;justify-content:center;gap:14px;margin-top:18px}
+        .bn{border-radius:14px;padding:13px 28px;font-size:16px;font-weight:700;letter-spacing:1px;cursor:pointer}
+        .cn{background:rgba(255,255,255,.08);border:1px solid rgba(255,200,150,.3);color:#e8c8ae}
+        .ok{background:linear-gradient(135deg,#ff9d42,#ff6a00);color:#1a0a02;box-shadow:0 0 24px rgba(255,122,26,.6)}
+        @media (max-width:640px){.body{flex-direction:column}.bar{height:300px}.tv{font-size:72px}}
+      
+        .fh{font-size:13px;color:#b9917a;margin:6px 0 0}
+        .fr{display:flex;align-items:center;gap:12px;padding:9px 14px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,200,150,.2);margin-top:8px}
+        .fr .fl{flex:1;font-size:16px;color:#e8c8ae;min-width:0}
+        .fr .fl small{display:block;font-size:11px;color:#b9917a;margin-top:2px}
+        .fr .fv{font:700 24px 'DejaVu Sans Mono','Courier New',monospace;color:#fff3e4;width:118px;min-width:118px;flex:none;text-align:center;white-space:nowrap}
+        .fr .fv.ch{color:#ffc24d}
+        .fr .pm{width:48px;height:48px;font-size:28px;flex:none}
+        .fr.dis{opacity:.35;pointer-events:none}
+        .tabs{display:flex;gap:10px;margin-top:12px}.tabs .chip{flex:1;text-align:center}
+        .zr{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,200,150,.2);margin-top:8px}
+        .zr .zn{width:22px;font-size:15px;color:#b9917a;text-align:center}
+        .zr .zg{flex:1;display:flex;align-items:center;justify-content:center;gap:8px}
+        .zr .pm{width:44px;height:44px;font-size:26px;flex:none}
+        .zr .fv{font:700 22px 'DejaVu Sans Mono','Courier New',monospace;color:#fff3e4;min-width:70px;text-align:center}
+        .zr .fv.ch{color:#ffc24d}
+        .zr.dis{opacity:.35;pointer-events:none}
+        .fsv{display:block;width:100%;margin-top:12px}
+        @media (max-width:640px){.ov{padding:6px}.win{padding:16px 12px!important}.zr{flex-wrap:nowrap;gap:4px;padding:6px 6px}.zr .zn{width:14px;font-size:13px}.zr .zg{flex:1 1 0;min-width:0;gap:3px}.zr .pm{width:34px;height:34px;font-size:22px}.zr .fv{font-size:17px;min-width:0;flex:1}.fr .pm{width:40px;height:40px;font-size:24px}.fr .fv{width:96px;min-width:96px;font-size:19px}.fr{gap:6px}.fr .fl{font-size:15px}}
+`;
+
 class HestiaFlowCard extends HTMLElement {
   static getConfigForm() {
     const ent = (domain, extra) => ({ entity: Object.assign({ domain: domain }, extra || {}) });
@@ -503,6 +640,11 @@ class HestiaFlowCard extends HTMLElement {
           { name: "show_weather", selector: bool },
           { name: "show_neon_text", selector: bool },
           { name: "neon_text", selector: { text: {} } },
+          { name: "theme", selector: { select: { mode: "dropdown", options: [{ value: "classic", label: (LFC_PT[lfcLang()] || LFC_PT.en).classic }, { value: "glass", label: (LFC_PT[lfcLang()] || LFC_PT.en).glass }] } } },
+          { name: "accent", selector: { select: { mode: "dropdown", options: [{ value: "orange", label: "🟠 Orange" }, { value: "cyan", label: "🔵 Cyan" }, { value: "purple", label: "🟣 Purple" }, { value: "gold", label: "🟡 Gold" }, { value: "green", label: "🟢 Green" }, { value: "pink", label: "🌸 Pink" }] } } },
+          { name: "preset_night", selector: { number: { min: 10, max: 30, step: 0.5, mode: "box", unit_of_measurement: "°C" } } },
+          { name: "preset_comfort", selector: { number: { min: 10, max: 30, step: 0.5, mode: "box", unit_of_measurement: "°C" } } },
+          { name: "preset_warm", selector: { number: { min: 10, max: 30, step: 0.5, mode: "box", unit_of_measurement: "°C" } } },
         ], true),
         grp(2, T[1], [
           { name: "relay6", selector: ent("switch") },
@@ -526,6 +668,12 @@ class HestiaFlowCard extends HTMLElement {
           { name: "triodos_entity", selector: ents(["binary_sensor", "switch", "input_boolean", "sensor"]) },
           { name: "circulator_entity", selector: ents(["switch", "input_boolean", "binary_sensor"]) },
         ]),
+        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ type: "expandable", name: "lfc_room" + i, title: "🌡 " + (LFC_ROOM_LBL[lfcLang()] || LFC_ROOM_LBL.en).group + " " + i, flatten: true, expanded: false, schema: [
+          { name: "room" + i + "_name", selector: { text: {} } },
+          { name: "room" + i + "_temp", selector: ent("sensor") },
+          { name: "room" + i + "_humidity", selector: ent("sensor") },
+          { name: "room" + i + "_battery", selector: ent("sensor") },
+        ] })),
         grp(4, T[3], [
           { name: "has_underfloor", selector: bool },
           { name: "underfloor_entity", selector: ents(["input_boolean", "switch"]) },
@@ -534,7 +682,14 @@ class HestiaFlowCard extends HTMLElement {
           { name: "underfloor_max_temp", selector: { number: { min: 25, max: 60, step: 1, mode: "box", unit_of_measurement: "°C" } } },
         ]),
       ],
-      computeLabel: (schema) => (LFC_LABELS[lfcLang()] || LFC_LABELS.en)[schema.name] || schema.name,
+      computeLabel: (schema) => {
+        const lg = lfcLang();
+        const m = /^room(\d)_(name|temp|humidity|battery)$/.exec(schema.name);
+        if (m) return ((LFC_ROOM_LBL[lg] || LFC_ROOM_LBL.en)[m[2]]) + " (" + m[1] + ")";
+        const PL = { accent: { el: "Χρώμα (στυλ γυαλί)", en: "Colour (glass style)", de: "Farbe (Glas-Stil)" }, theme: { el: "Στυλ κάρτας", en: "Card style", de: "Kartenstil" }, preset_night: { el: "Γρήγορο κουμπί «Βράδυ» (°C)", en: "Quick button Night (°C)", de: "Schnelltaste Nacht (°C)" }, preset_comfort: { el: "Γρήγορο κουμπί «Άνεση» (°C)", en: "Quick button Comfort (°C)", de: "Schnelltaste Komfort (°C)" }, preset_warm: { el: "Γρήγορο κουμπί «Ζέστη» (°C)", en: "Quick button Warm (°C)", de: "Schnelltaste Warm (°C)" } };
+        if (PL[schema.name]) return PL[schema.name][lg] || PL[schema.name].en;
+        return (LFC_LABELS[lg] || LFC_LABELS.en)[schema.name] || schema.name;
+      },
     };
   }
 
@@ -570,6 +725,7 @@ class HestiaFlowCard extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._popClose();
     clearTimeout(this._warnT);
     clearTimeout(this._cpt);
     clearTimeout(this._pt);
@@ -638,6 +794,7 @@ class HestiaFlowCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this._render();
+    this._popPaint();
   }
 
   // Βοηθοί αντιστάθμισης (input_number): input_number.hestia_rad_* / hestia_uf_* / hestia_cutoff
@@ -712,6 +869,239 @@ class HestiaFlowCard extends HTMLElement {
     if (!S[ids.today] && !S[ids.avg]) return null;
     const n = (id) => { const v = parseFloat(this._st(id)); return isNaN(v) ? null : v; };
     return { ids: ids, gph: this._compNum(ids.gph, 0.75), today: n(ids.today), month: n(ids.month), avg: n(ids.avg), stock: n(ids.stock), buyL: this._compNum(ids.buyL, 0), buyP: this._compNum(ids.buyP, 0), litres: c.show_oil_litres !== false && !!S[ids.stock] };
+  }
+
+  // ---------- Δωμάτια (έως 8): room<i>_name / _temp / _humidity / _battery ----------
+  _rooms() {
+    const c = this._config || {}, S = this._hass ? this._hass.states : {}, out = [];
+    const num = (id) => { const e = id && S[id]; const v = e ? parseFloat(e.state) : NaN; return isNaN(v) ? null : v; };
+    for (let i = 1; i <= 8; i++) {
+      const id = c["room" + i + "_temp"];
+      if (!id) continue;
+      const fn = S[id] && S[id].attributes && S[id].attributes.friendly_name;
+      out.push({ i: i, name: String(c["room" + i + "_name"] || fn || "#" + i), t: num(id), h: num(c["room" + i + "_humidity"]), b: num(c["room" + i + "_battery"]) });
+    }
+    return out;
+  }
+  _roomTile(r) {
+    const col = lfcRoomCol(r.t);
+    const low = r.b !== null && r.b < 20;
+    return `<div class="rm" style="--rc:${col}"><div class="rn">${lfcEsc(r.name)}</div><div class="rt">${r.t === null ? "--" : r.t.toFixed(1)}°</div><div class="rx">${r.h !== null ? `<span>💧${Math.round(r.h)}%</span>` : ""}${r.b !== null ? `<span class="${low ? "low" : ""}">🔋${Math.round(r.b)}%${low ? " ⚠" : ""}</span>` : ""}</div></div>`;
+  }
+
+  // ---------- Παράθυρο θερμοστάτη (theme: glass) ----------
+  _popOpen() {
+    const c = this._config || {};
+    const st = c.climate_entity && this._hass && this._hass.states[c.climate_entity];
+    if (!st) return;
+    const sp = parseFloat((st.attributes || {}).temperature);
+    this._popV = isNaN(sp) ? 21 : sp;
+    this._popClose();
+    const h = document.createElement("div");
+    h.style.cssText = "position:fixed;inset:0;z-index:2147483000";
+    h.attachShadow({ mode: "open" });
+    document.body.appendChild(h);
+    this._popHost = h;
+    this._popKey = (e) => { if (e.key === "Escape") this._popClose(); };
+    window.addEventListener("keydown", this._popKey);
+    this._popDraw();
+    this._popPaint();
+  }
+  _popClose() {
+    if (this._popHost) { this._popHost.remove(); this._popHost = null; }
+    if (this._popKey) { window.removeEventListener("keydown", this._popKey); this._popKey = null; }
+  }
+  _popLim() {
+    const c = this._config || {};
+    const a = (c.climate_entity && this._hass && this._hass.states[c.climate_entity] ? this._hass.states[c.climate_entity].attributes : null) || {};
+    let lo = parseFloat(a.min_temp), hi = parseFloat(a.max_temp);
+    if (isNaN(lo)) lo = 10;
+    if (isNaN(hi) || hi <= lo) hi = 30;
+    return [Math.max(5, lo), Math.min(35, hi)];
+  }
+  _popDraw() {
+    const sr = this._popHost && this._popHost.shadowRoot;
+    if (!sr) return;
+    const c = this._config, P = LFC_PT[lfcLang(this._hass)] || LFC_PT.en;
+    const lim = this._popLim(), lo = lim[0], hi = lim[1];
+    const pr = (k, d) => { const v = parseFloat(c[k]); return isNaN(v) ? d : v; };
+    const presets = [[P.night, pr("preset_night", 18)], [P.comfort, pr("preset_comfort", 21)], [P.warm, pr("preset_warm", 22)]];
+    let ticks = "";
+    for (let v = Math.ceil(lo / 2) * 2; v <= hi; v += 2) ticks += `<div class="tk" style="bottom:${((v - lo) / (hi - lo)) * 100}%"><i></i>${v}</div>`;
+    sr.innerHTML = lfcTone(`
+      <style>${LFC_POPCSS}</style>
+      <div class="ov"><div class="win">
+        <div class="hd"><b>${lfcEsc(((LFC_TR[lfcLang(this._hass)] || LFC_TR.en).thermostat) || "")}</b><span class="x" id="x">✕</span></div>
+        <div class="body">
+          <div class="bar"><div class="track" id="trk"><div class="fill" id="fill"></div><div class="knob" id="knob"></div></div>${ticks}<div class="rmk" id="rmk"></div></div>
+          <div class="main">
+            <div class="lbl">${P.target}</div><div class="tv" id="tv"></div>
+            <div class="st" id="st"></div><div class="rn" id="rn"></div>
+            <div class="pmr"><div class="pm" id="pm">−</div><div class="pm" id="pp">+</div></div>
+            <div class="chips">${presets.map((p, i) => `<span class="chip" data-v="${p[1]}">${p[0]} ${p[1]}°</span>`).join("")}</div>
+            <div class="nx" id="nx" style="display:none"></div>
+            <div class="rl" id="rl"></div>
+            <div class="act"><div class="bn cn" id="cn">${P.cancel}</div><div class="bn ok" id="ok">${P.apply}</div></div>
+          </div>
+        </div>
+      </div></div>`, c.accent);
+    const $ = (id) => sr.getElementById ? sr.getElementById(id) : sr.querySelector("#" + id);
+    const clamp = (v) => Math.min(hi, Math.max(lo, Math.round(v * 2) / 2));
+    const setV = (v) => { this._popV = clamp(v); this._popPaint(); };
+    $("x").addEventListener("click", () => this._popClose());
+    $("cn").addEventListener("click", () => this._popClose());
+    sr.querySelector(".ov").addEventListener("pointerdown", (e) => { if (e.target.classList.contains("ov")) this._popClose(); });
+    $("pm").addEventListener("click", () => setV(this._popV - 0.5));
+    $("pp").addEventListener("click", () => setV(this._popV + 0.5));
+    sr.querySelectorAll(".chip").forEach((el) => el.addEventListener("click", () => setV(parseFloat(el.getAttribute("data-v")))));
+    const trk = $("trk");
+    const fromY = (e) => { const r = trk.getBoundingClientRect(); setV(lo + (1 - (e.clientY - r.top) / r.height) * (hi - lo)); };
+    trk.addEventListener("pointerdown", (e) => { trk.setPointerCapture(e.pointerId); this._popDrag = true; fromY(e); });
+    trk.addEventListener("pointermove", (e) => { if (this._popDrag) fromY(e); });
+    trk.addEventListener("pointerup", () => { this._popDrag = false; });
+    trk.addEventListener("pointercancel", () => { this._popDrag = false; });
+    $("ok").addEventListener("click", () => {
+      const v = this._popV, c2 = this._config;
+      this._pending = v; this._sig = null; this._render();
+      this._hass.callService("climate", "set_temperature", { entity_id: c2.climate_entity, temperature: v });
+      clearTimeout(this._pt);
+      this._pt = setTimeout(() => { this._pending = null; this._sig = null; this._render(); }, 4000);
+      this._popClose();
+    });
+  }
+  _popPaint() {
+    const sr = this._popHost && this._popHost.shadowRoot;
+    if (!sr || !sr.querySelector("#tv")) return;
+    const c = this._config, P = LFC_PT[lfcLang(this._hass)] || LFC_PT.en;
+    const lim = this._popLim(), lo = lim[0], hi = lim[1];
+    const q = (id) => sr.querySelector("#" + id);
+    const v = this._popV, pct = ((v - lo) / (hi - lo)) * 100;
+    q("tv").textContent = v.toFixed(1) + "°";
+    q("fill").style.height = "calc(" + pct + "% - 5px)";
+    q("knob").style.bottom = "calc(" + pct + "% * 0.88 + 5px)";
+    const st = this._hass.states[c.climate_entity], a = (st && st.attributes) || {};
+    const rm = parseFloat(a.current_temperature);
+    q("st").textContent = this._heating ? P.heating : P.idle;
+    q("rn").innerHTML = isNaN(rm) ? "" : P.roomNow + " <b>" + rm.toFixed(1) + " °C</b>";
+    const mk = q("rmk");
+    if (!isNaN(rm)) { mk.style.display = ""; mk.style.bottom = Math.max(0, Math.min(100, ((rm - lo) / (hi - lo)) * 100)) + "%"; mk.textContent = "▶ " + rm.toFixed(1) + "°"; } else mk.style.display = "none";
+    sr.querySelectorAll(".chip").forEach((el) => el.classList.toggle("a", Math.abs(parseFloat(el.getAttribute("data-v")) - v) < 0.01));
+    const nx = q("nx");
+    if (this._schInfo) { nx.style.display = ""; nx.textContent = "⏱ " + this._schInfo; } else nx.style.display = "none";
+    const rooms = this._rooms();
+    q("rl").innerHTML = rooms.map((r) => { const col = lfcRoomCol(r.t), low = r.b !== null && r.b < 20; return `<div class="rr" style="--rc:${col}"><span class="dt"></span><span class="nm">${lfcEsc(r.name)}</span><span class="hu">${r.h !== null ? "💧" + Math.round(r.h) + "%" : ""}</span><span class="tt">${r.t === null ? "--" : r.t.toFixed(1)}°</span><span class="bt ${low ? "low" : ""}">${r.b !== null ? "🔋" + Math.round(r.b) + "%" + (low ? " ⚠" : "") : ""}</span></div>`; }).join("");
+  }
+
+  // ---------- Παράθυρα Αντιστάθμισης / Προγράμματος (θέλουν πάτημα στον τίτλο) ----------
+  _fpOpen(kind) {
+    if (!this._hass) return;
+    this._popClose();
+    this._fp = { kind: kind, pend: {}, tab: null };
+    if (kind === "sch") { const sv = this._schVals(); this._fp.tab = sv ? sv.tab : "d7"; this._fp.mode = sv ? sv.mode : "7"; }
+    if (kind === "comp") this._fp.uf = !!(this._pv && this._pv.uf);
+    const h = document.createElement("div");
+    h.style.cssText = "position:fixed;inset:0;z-index:2147483000";
+    h.attachShadow({ mode: "open" });
+    document.body.appendChild(h);
+    this._popHost = h;
+    this._popKey = (e) => { if (e.key === "Escape") this._popClose(); };
+    window.addEventListener("keydown", this._popKey);
+    this._fpDraw();
+  }
+  _fpVal(id, def) {
+    const p = this._fp.pend;
+    return p[id] != null ? p[id] : this._compNum(id, def);
+  }
+  _fpStep(id, d) {
+    const S = this._hass.states[id];
+    if (!S) return;
+    const a = S.attributes || {};
+    const stp = parseFloat(a.step) || 1;
+    const lo = a.min != null ? parseFloat(a.min) : -Infinity;
+    const hi = a.max != null ? parseFloat(a.max) : Infinity;
+    const cur = this._fpVal(id, parseFloat(S.state) || 0);
+    const dec = (String(stp).split(".")[1] || "").length;
+    let v = Math.min(hi, Math.max(lo, Math.round((cur + d * stp) / stp) * stp));
+    this._fp.pend[id] = parseFloat(v.toFixed(dec));
+    this._fpDraw();
+  }
+  _fpDraw() {
+    const sr = this._popHost && this._popHost.shadowRoot;
+    if (!sr || !this._fp) return;
+    const c = this._config, fp = this._fp, S = this._hass.states;
+    const P = LFC_PT[lfcLang(this._hass)] || LFC_PT.en;
+    const L = (this._pv && this._pv.L) || LFC_TR[lfcLang(this._hass)] || LFC_TR.en;
+    const old = sr.querySelector(".ov");
+    const keep = old ? old.scrollTop : 0;
+    const dec = (id) => { const stp = parseFloat(((S[id] || {}).attributes || {}).step) || 1; return (String(stp).split(".")[1] || "").length; };
+    const hm = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+    const btn = (id, d) => `<div class="pm" data-id="${id}" data-d="${d}">${d < 0 ? "−" : "+"}</div>`;
+    let title = "", inner = "";
+    if (fp.kind === "comp") {
+      const T = L.side, ids = this._compIds(fp.uf);
+      title = T.comp + " · " + (fp.uf ? T.cu : T.cr);
+      const dflt = fp.uf ? { base: 40, slope: 0.8, shift: 1, min: 30, max: 40 } : { base: 75, slope: 2, shift: 3, min: 55, max: 70 };
+      const g = (k, d) => this._fpVal(ids[k], d);
+      const v = { base: g("base", dflt.base), slope: g("slope", dflt.slope), shift: g("shift", dflt.shift), min: g("min", dflt.min), max: g("max", dflt.max), cut: g("cut", 22), off: g("off", 8) };
+      const pv = this._pv || {}, spv = pv.sp != null ? pv.sp : 21;
+      const f = (o) => Math.min(v.max, Math.max(v.min, v.base - o * v.slope + (spv - 21) * v.shift));
+      const x0 = -10, x1 = Math.max(v.cut, x0 + 5), ylo = Math.min(v.min, v.max) - 6, yhi = Math.max(v.min, v.max) + 6;
+      const W = 600, H = 190, a0 = 46, a1 = W - 12, b0 = 14, b1 = H - 26;
+      const X = (o) => a0 + ((o - x0) / (x1 - x0)) * (a1 - a0), Y = (w) => b1 - ((w - ylo) / (yhi - ylo)) * (b1 - b0);
+      const pts = []; for (let o = x0; o <= x1 + 0.001; o += 1) pts.push(X(o).toFixed(1) + "," + Y(f(o)).toFixed(1));
+      const ox = pv.tOut != null ? Math.max(x0, Math.min(x1, pv.tOut)) : null;
+      const dot = ox !== null ? `<circle cx="${X(ox).toFixed(1)}" cy="${Y(f(ox)).toFixed(1)}" r="7" fill="#ff7a45" stroke="#fff" stroke-width="2.5"/>` : "";
+      const svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin-top:8px"><rect x="0" y="0" width="${W}" height="${H}" rx="14" fill="rgba(255,255,255,.05)" stroke="rgba(255,200,150,.2)"/>
+        <line x1="${a0}" y1="${b1}" x2="${a1}" y2="${b1}" stroke="#7a5238" stroke-width="2"/><line x1="${a0}" y1="${b0}" x2="${a0}" y2="${b1}" stroke="#7a5238" stroke-width="2"/>
+        <line x1="${X(v.cut).toFixed(1)}" y1="${b0}" x2="${X(v.cut).toFixed(1)}" y2="${b1}" stroke="#b9917a" stroke-width="1.5" stroke-dasharray="5 5"/>
+        <polyline points="${pts.join(" ")}" fill="none" stroke="#ff7a45" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>${dot}
+        <text x="${a0}" y="${H - 8}" fill="#b9917a" font-size="12">${x0}°</text><text x="${a1}" y="${H - 8}" text-anchor="end" fill="#b9917a" font-size="12">${Math.round(x1)}°</text>
+        <text x="${a0 - 6}" y="${b0 + 8}" text-anchor="end" fill="#b9917a" font-size="12">${Math.round(yhi)}</text><text x="${a0 - 6}" y="${b1}" text-anchor="end" fill="#b9917a" font-size="12">${Math.round(ylo)}</text></svg>`;
+      const unit = { base: " °C", slope: "", shift: "", min: " °C", max: " °C", cut: " °C", off: " °C" };
+      const keys = ["base", "slope", "shift", "min", "max", "cut"].concat(S[ids.off] ? ["off"] : []);
+      inner = `<div class="fh">${P.curve}</div>${svg}` + keys.map((k) => {
+        const id = ids[k], ok = !!S[id], ch = fp.pend[id] != null && Math.abs(fp.pend[id] - this._compNum(id, 0)) > 1e-9;
+        return `<div class="fr ${ok ? "" : "dis"}"><div class="fl">${T[k]}<small>${T["h" + k] || ""}</small></div>${btn(id, -1)}<div class="fv ${ch ? "ch" : ""}">${ok ? v[k].toFixed(dec(id)) + unit[k] : "--"}</div>${btn(id, 1)}</div>`;
+      }).join("");
+    } else {
+      const G = L.sch, k = fp.tab, ids = { n: "input_number.hestia_sch_n_" + k };
+      title = G.title;
+      const n = Math.max(1, Math.min(8, Math.round(this._fpVal(ids.n, 4))));
+      const chk = (id) => fp.pend[id] != null && Math.abs(fp.pend[id] - this._compNum(id, 0)) > 1e-9;
+      if (fp.mode === "5+2") inner += `<div class="tabs"><span class="chip ${k === "mf" ? "a" : ""}" data-tab="mf">${G.wd}</span><span class="chip ${k === "ss" ? "a" : ""}" data-tab="ss">${G.we}</span></div>`;
+      inner += `<div class="fr ${S[ids.n] ? "" : "dis"}"><div class="fl">${P.zon}</div>${btn(ids.n, -1)}<div class="fv ${chk(ids.n) ? "ch" : ""}">${n}</div>${btn(ids.n, 1)}</div>`;
+      for (let i = 1; i <= n; i++) {
+        const idT = "input_number.hestia_sch_" + k + "_" + i + "_time", idP = "input_number.hestia_sch_" + k + "_" + i + "_temp";
+        const t = this._fpVal(idT, 360 + 60 * i), p = this._fpVal(idP, 20);
+        inner += `<div class="zr ${S[idT] ? "" : "dis"}"><span class="zn">${i}</span><div class="zg">${btn(idT, -1)}<span class="fv ${chk(idT) ? "ch" : ""}">${hm(t)}</span>${btn(idT, 1)}</div><div class="zg">${btn(idP, -1)}<span class="fv ${chk(idP) ? "ch" : ""}">${p.toFixed(1)}°</span>${btn(idP, 1)}</div></div>`;
+      }
+    }
+    sr.innerHTML = lfcTone(`<style>${LFC_POPCSS}</style>
+      <div class="ov"><div class="win" style="width:min(680px,96vw)">
+        <div class="hd"><b>${lfcEsc(title)}</b><span class="x" id="x">✕</span></div>
+        ${inner}
+        <div class="act"><div class="bn cn" id="cn">${P.cancel}</div><div class="bn ok" id="ok">${P.apply}</div></div>
+      </div></div>`, c.accent);
+    const ov = sr.querySelector(".ov"); ov.scrollTop = keep;
+    sr.querySelector("#x").addEventListener("click", () => this._popClose());
+    sr.querySelector("#cn").addEventListener("click", () => this._popClose());
+    ov.addEventListener("pointerdown", (e) => { if (e.target.classList.contains("ov")) this._popClose(); });
+    sr.querySelectorAll("[data-id]").forEach((el) => el.addEventListener("click", () => this._fpStep(el.getAttribute("data-id"), parseFloat(el.getAttribute("data-d")))));
+    sr.querySelectorAll("[data-tab]").forEach((el) => el.addEventListener("click", () => { this._fp.tab = el.getAttribute("data-tab"); this._fpDraw(); }));
+    sr.querySelector("#ok").addEventListener("click", () => {
+      const pend = this._fp.pend;
+      this._cpend = this._cpend || {};
+      Object.keys(pend).forEach((id) => {
+        const cur = parseFloat(this._st(id));
+        if (!isNaN(cur) && Math.abs(cur - pend[id]) < 1e-9) return;
+        this._cpend[id] = pend[id];
+        this._hass.callService("input_number", "set_value", { entity_id: id, value: pend[id] });
+      });
+      this._sig = null; this._render();
+      clearTimeout(this._cpt);
+      this._cpt = setTimeout(() => { this._cpend = {}; this._sig = null; this._render(); }, 4000);
+      this._popClose();
+    });
   }
 
   getCardSize() {
@@ -889,7 +1279,11 @@ class HestiaFlowCard extends HTMLElement {
       else this._warnT = setTimeout(() => { this._sig = null; this._render(); }, left + 400);
     }
     this._chLoad();
-    const sig = JSON.stringify([this._chRange, this._chAt, warnStart, warnMin, oil, this._schVals(), new Date().getMinutes(), cmp, wx ? wx.key + (wx.night ? "n" : "d") : "", ufBlocked, this._st(c.triodos_entity), this._st(c.triodos_uf_entity), selRad, selUf, lang, tTarget, circ, sp, room, c, heating, r6, r7, turbo, radFlow, ufFlow, boilFlow, burning, tOut, tSup, tRet, tBoi]);
+    const GL = c.theme === "glass";
+    const PT = LFC_PT[lang] || LFC_PT.en;
+    const roomsL = this._rooms();
+    this._heating = heating;
+    const sig = JSON.stringify([GL, roomsL, this._chRange, this._chAt, warnStart, warnMin, oil, this._schVals(), new Date().getMinutes(), cmp, wx ? wx.key + (wx.night ? "n" : "d") : "", ufBlocked, this._st(c.triodos_entity), this._st(c.triodos_uf_entity), selRad, selUf, lang, tTarget, circ, sp, room, c, heating, r6, r7, turbo, radFlow, ufFlow, boilFlow, burning, tOut, tSup, tRet, tBoi]);
     if (sig === this._sig) return;
     this._sig = sig;
 
@@ -971,7 +1365,7 @@ class HestiaFlowCard extends HTMLElement {
       const dx = 372, dy = retY + 16;
       const dcol = dT >= 0 ? "#38d27a" : "#ffb347";
       dtSvg = `
-        <rect x="${dx}" y="${dy}" width="${dw}" height="60" rx="10" fill="#0d1013" stroke="${dcol}" stroke-width="2.5"/>
+        <rect x="${dx}" y="${dy}" width="${dw}" height="60" rx="10" fill="#0d1013" style="stroke:${dcol}" stroke-width="2.5"/>
         <text x="${dx + dw / 2}" y="${dy + 28}" text-anchor="middle" style="fill:${dcol};font:700 ${dw > 130 ? 22 : 18}px 'Courier New',monospace">ΔT ${dT >= 0 ? "+" : ""}${dT.toFixed(1)}<tspan style="font-size:13px"> °C</tspan></text>
         <text x="${dx + dw / 2}" y="${dy + 47}" text-anchor="middle" style="fill:#9fb0bf;font:500 ${dw > 130 ? 12 : 10}px sans-serif">${L.dtSub}</text>`;
     }
@@ -1091,7 +1485,7 @@ class HestiaFlowCard extends HTMLElement {
     const consumers = rows.map(consumer).join("");
 
     // ---------- θερμοστάτης (ρύθμιση θερμοκρασίας) ----------
-    const thermo = c.climate_entity
+    const thermoC = c.climate_entity
       ? `
       <rect x="700" y="20" width="260" height="118" rx="20" fill="url(#gMetal)" stroke="#0b0d10" stroke-width="3"/>
       <rect x="710" y="30" width="240" height="98" rx="14" fill="#14171b" stroke="#ffffff14"/>
@@ -1101,6 +1495,17 @@ class HestiaFlowCard extends HTMLElement {
       <text x="830" y="98" text-anchor="middle" class="big" style="font-size:34px">${t(sp)}<tspan class="pu">°</tspan></text>
       <text x="830" y="121" text-anchor="middle" class="sub">${L.room}: ${t(room)} °C</text>`
       : "";
+    const thermoG = c.climate_entity
+      ? `
+      <g id="tmbox" style="cursor:pointer">
+        <rect x="700" y="20" width="260" height="118" rx="20" fill="rgba(255,255,255,.09)" stroke="#ff9d42" stroke-width="2.5" class="tmglow"/>
+        <text x="830" y="46" text-anchor="middle" class="ttl">${L.thermostat}</text>
+        <text x="830" y="92" text-anchor="middle" class="big" style="font-size:46px;fill:#ffcf9f">${t(sp)}<tspan class="pu">°</tspan></text>
+        <text x="830" y="112" text-anchor="middle" class="sub">${L.room}: ${t(room)} °C</text>
+        <text x="830" y="130" text-anchor="middle" style="fill:#ff9d42;font:600 11px sans-serif;letter-spacing:1.2px">${heating ? "🔥 " : ""}${PT.tap}</text>
+      </g>`
+      : "";
+    const thermo = GL ? thermoG : thermoC;
 
     // ---------- πλαίσιο εξωτερικής ----------
     const outdoor = `
@@ -1151,6 +1556,7 @@ class HestiaFlowCard extends HTMLElement {
     if (cmp) {
       const T = L.side;
       const S = this._hass.states;
+      this._pv = { tOut: tOut, sp: sp, L: L, uf: cmp.uf };
       const f = (o) => Math.min(cmp.max, Math.max(cmp.min, cmp.base - o * cmp.slope + ((sp != null ? sp : 21) - 21) * cmp.shift));
       const x0 = -10, x1 = Math.max(cmp.cut, x0 + 5);
       const ylo = Math.min(cmp.min, cmp.max) - 6, yhi = Math.max(cmp.min, cmp.max) + 6;
@@ -1190,7 +1596,7 @@ class HestiaFlowCard extends HTMLElement {
       }
       compSvg = `
       <rect x="40" y="${yc}" width="920" height="${CH - 20}" rx="18" fill="#0e1114" stroke="#3a4048" stroke-width="2"/>
-      <text x="500" y="${yc + 46}" text-anchor="middle" class="ctitle">${T.comp} · ${cmp.uf ? T.cu : T.cr}</text>
+      <text x="500" y="${yc + 46}" text-anchor="middle" class="ctitle${GL ? " tpop" : ""}" data-p="comp" ${GL ? 'style="cursor:pointer"' : ""}>${T.comp} · ${cmp.uf ? T.cu : T.cr}${GL ? '<tspan style="font-size:26px;opacity:.55"> ✎</tspan>' : ""}</text>
       <line x1="${cx0}" y1="${cy1}" x2="${cx1}" y2="${cy1}" stroke="#3a4048" stroke-width="2"/><line x1="${cx0}" y1="${cy0 - 6}" x2="${cx0}" y2="${cy1}" stroke="#3a4048" stroke-width="2"/>
       <line x1="${X(cmp.cut).toFixed(1)}" y1="${cy0 - 6}" x2="${X(cmp.cut).toFixed(1)}" y2="${cy1}" stroke="#4a5059" stroke-width="2" stroke-dasharray="6 6"/>
       <polyline points="${pts.join(" ")}" fill="none" stroke="#ff7a45" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>${dot}
@@ -1236,8 +1642,12 @@ class HestiaFlowCard extends HTMLElement {
       <text x="510" y="${py + 228 + oilEx * 0.6}" class="label" style="font-size:15px;fill:#9aa4af">${O.buyP}</text>
       ${stepper(oil.ids.buyP, py + 223 + oilEx * 0.6, oil.buyP, " €", 2, 780, 920, 850)}
       <g class="oilbuy" style="cursor:pointer;opacity:${S[oil.ids.script] ? 1 : 0.35}">
-        <rect x="510" y="${py + 246 + oilEx * 0.6}" width="430" height="34" rx="10" fill="#13281d" stroke="#38d27a" stroke-width="2.5"/>
-        <text x="725" y="${py + 269 + oilEx * 0.6}" text-anchor="middle" style="fill:#7dffb0;font:700 15px sans-serif;letter-spacing:.8px">${O.btn}</text>
+        <rect x="510" y="${py + 246 + oilEx * 0.6}" width="290" height="34" rx="10" fill="#13281d" stroke="#38d27a" stroke-width="2.5"/>
+        <text x="655" y="${py + 269 + oilEx * 0.6}" text-anchor="middle" style="fill:#7dffb0;font:700 15px sans-serif;letter-spacing:.8px">${O.btn}</text>
+      </g>
+      <g class="oilreset" style="cursor:pointer">
+        <rect x="810" y="${py + 246 + oilEx * 0.6}" width="130" height="34" rx="10" fill="#2a0e0e" stroke="#ff4d3a" stroke-width="2.5"/>
+        <text x="875" y="${py + 269 + oilEx * 0.6}" text-anchor="middle" style="fill:#ff8a7a;font:700 13px sans-serif;letter-spacing:.6px">${PT.reset}</text>
       </g>`;
     }
 
@@ -1252,6 +1662,7 @@ class HestiaFlowCard extends HTMLElement {
     // ---------- πρόγραμμα ωρών ----------
     const sch = this._schVals();
     let schSvg = "", SH = 0;
+    this._schInfo = null;
     if (sch) {
       const G = L.sch;
       const hm = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
@@ -1262,7 +1673,7 @@ class HestiaFlowCard extends HTMLElement {
       };
       const pill = (x, y, w, txt, on, cls, attr) => `<g class="${cls}" ${attr} style="cursor:pointer"><rect x="${x}" y="${y}" width="${w}" height="38" rx="12" fill="${on ? "#13281d" : "#14181d"}" stroke="${on ? "#38d27a" : "#3a4048"}" stroke-width="${on ? 2.5 : 2}"/><text x="${x + w / 2}" y="${y + 25}" text-anchor="middle" style="fill:${on ? "#7dffb0" : "#aab4be"};font:700 14px sans-serif;letter-spacing:.6px">${txt}</text></g>`;
       let y = 92;
-      let head = `<text x="500" y="46" text-anchor="middle" class="ctitle">${G.title}</text>`;
+      let head = `<text x="500" y="46" text-anchor="middle" class="ctitle${GL ? " tpop" : ""}" data-p="sch" ${GL ? 'style="cursor:pointer"' : ""}>${G.title}${GL ? '<tspan style="font-size:26px;opacity:.55"> ✎</tspan>' : ""}</text>`;
       head += pill(60, y - 19, 150, sch.on ? G.on : G.off, sch.on, "sch-on", "");
       head += pill(230, y - 19, 150, G.m7, sch.mode === "7", "sch-mode", 'data-o="7"');
       head += pill(392, y - 19, 130, G.m52, sch.mode === "5+2", "sch-mode", 'data-o="5+2"');
@@ -1291,6 +1702,7 @@ class HestiaFlowCard extends HTMLElement {
       if (!cur) cur = yprog.length ? yprog[yprog.length - 1] : prog.length ? prog[prog.length - 1] : null; // before the first zone: the last zone of YESTERDAY is still valid
       nxt = prog.find((sl) => sl.t > nm) || tprog[0] || prog[0];                                           // after the last zone: the first zone of TOMORROW
       const info = cur && nxt ? `${G.now}: ${cur.p.toFixed(1)} °C (${G.from} ${hm(cur.t)})  ·  ${G.next}: ${hm(nxt.t)} → ${nxt.p.toFixed(1)} °C` : "";
+      this._schInfo = info || null;
       const yEnd = y0 + half * 48 + 14;
       SH = yEnd + 64;
       schSvg = `
@@ -1301,6 +1713,7 @@ class HestiaFlowCard extends HTMLElement {
     }
 
     let chSvg = "", CHH = 0;
+    this._chInfo = null;
     const chOn = c.show_chart !== false && !!this._chData && !!this._hass.callWS;
     if (chOn) {
       const G = L.chart;
@@ -1320,7 +1733,7 @@ class HestiaFlowCard extends HTMLElement {
           while (p < pts.length && pts[p][0] <= te) { cur = pts[p][1]; p++; }
           vals.push(cur);
         }
-        if (vals.some((v) => v !== null)) ser.push({ k: d[0], col: d[1], area: d[2], name: G[d[3]], v: vals });
+        if (vals.some((v) => v !== null)) ser.push({ k: d[0], col: d[1], area: d[2], name: ({ t: "🎯", s: "🔥", r: "🏠", o: "❄️" }[d[0]]) + " " + G[d[3]], v: vals });
       });
       CHH = CHHe;
       const X0 = 90, X1 = 940, Y0 = 130, Y1 = CHH - 100;
@@ -1366,6 +1779,9 @@ class HestiaFlowCard extends HTMLElement {
           const lx = 60 + i * lw;
           body += `<rect x="${lx}" y="${CHH - 50}" width="26" height="6" rx="3" fill="${s2.col}"/><text x="${lx + 36}" y="${CHH - 42}" style="fill:#c9d1d9;font:600 15px sans-serif">${s2.name}</text>`;
         });
+        body += `<rect class="chov" x="${X0}" y="${Y0 - 20}" width="${X1 - X0}" height="${Y1 - Y0 + 20}" fill="transparent" style="touch-action:pan-y;cursor:crosshair"/>
+          <g class="chcur" style="display:none;pointer-events:none"><line y1="${Y0 - 14}" y2="${Y1}" stroke="#ffe9d6" stroke-opacity=".65" stroke-width="2" stroke-dasharray="5 6"/>${ser.map((s2) => `<circle data-k="${s2.k}" r="8" fill="${s2.col}" stroke="#fff4e6" stroke-width="3"/>`).join("")}</g>`;
+        this._chInfo = { ser: ser, X0: X0, X1: X1, NB: NB, t0: t0, bw: bw, xx: xx, yy: yy, loc: loc, G: G };
       }
       const rp = (x0, w, txt, key) => { const on = rng === key; return `<g class="ch-r" data-r="${key}" style="cursor:pointer"><rect x="${x0}" y="68" width="${w}" height="38" rx="12" fill="${on ? "#13281d" : "#14181d"}" stroke="${on ? "#38d27a" : "#3a4048"}" stroke-width="2"/><text x="${x0 + w / 2}" y="93" text-anchor="middle" style="fill:${on ? "#7dffb0" : "#9aa4af"};font:700 16px sans-serif">${txt}</text></g>`; };
       chSvg = `<rect x="40" y="2" width="920" height="${CHH - 8}" rx="18" fill="#0e1114" stroke="#3a4048" stroke-width="2"/>
@@ -1398,16 +1814,17 @@ class HestiaFlowCard extends HTMLElement {
     const leftH0 = (yc - 8) + (H - yb + 8) + (oil ? OH - 8 : 0);
     const rightH0 = (cmp ? CH - 8 : 0) + (sch ? SH : 0) + (chOn ? CHH : 0);
     const leftH = Math.max(leftH0, rightH0);
-    const asp = c.fit_height === false ? 100 : (2000 / leftH);
-    const bg = (y0, h) => `<rect x="0" y="${y0}" width="1000" height="${h}" fill="#0d1013"/><rect x="0" y="${y0}" width="1000" height="${h}" fill="url(#grid)"/>`;
+    const asp = c.fit_height === false ? 100 : (2000 / leftH) * (roomsL.length ? 1.15 : 1);
+    const bg = (y0, h) => (GL ? "" : `<rect x="0" y="${y0}" width="1000" height="${h}" fill="#0d1013"/><rect x="0" y="${y0}" width="1000" height="${h}" fill="url(#grid)"/>`);
 
-    this.shadowRoot.innerHTML = `
+    let htmlOut = `
       <style>
         :host { display:block; }
         ha-card { display:block; background:#0d1013; overflow:hidden; border-radius:var(--ha-card-border-radius,14px); container-type:inline-size; }
         .grid { display:flex; flex-direction:column; gap:8px; }
         .col { display:contents; }
-        .b-main { order:1; } .b-comp { order:2; } .b-sched { order:3; } .b-chart { order:4; } .b-oil { order:5; } .b-ctl { order:6; }
+        .b-main { order:1; } .rooms-wrap { order:2; } .b-comp { order:3; } .b-sched { order:4; } .b-chart { order:5; } .b-oil { order:6; } .b-ctl { order:7; }
+        .mid { display:contents; }
         @container (min-width:1100px) {
           .grid { flex-direction:row; align-items:flex-start; gap:12px; max-width:calc((100vh - 84px) * var(--asp)); margin:0 auto; }
           .col { display:flex; flex-direction:column; flex:1 1 0; min-width:0; gap:12px; }
@@ -1468,13 +1885,44 @@ class HestiaFlowCard extends HTMLElement {
         @keyframes wxfog { from { transform:translateX(-4px); } to { transform:translateX(4px); } }
         .wx-wind { stroke-dasharray:40 12; animation:wxwind 1.6s linear infinite; }
         @keyframes wxwind { to { stroke-dashoffset:-52; } }
+        .chwrap { position:relative; }
+        .ctip { position:absolute; display:none; z-index:5; pointer-events:none; min-width:230px; padding:10px 14px; border-radius:14px; background:rgba(20,10,6,.9); border:1px solid rgba(255,170,100,.55); box-shadow:0 0 22px rgba(255,122,26,.3),0 12px 30px rgba(0,0,0,.55); color:#ffe9d6; font:600 13px sans-serif; white-space:nowrap; }
+        .ctip .d { color:#b9917a; font-size:12px; margin-bottom:6px; padding-bottom:5px; border-bottom:1px solid rgba(255,200,150,.18); }
+        .ctip .r { display:flex; align-items:center; gap:8px; padding:2px 0; }
+        .ctip .r i { width:10px; height:10px; border-radius:50%; flex:none; }
+        .ctip .r b { margin-left:auto; padding-left:14px; font-family:'Courier New',monospace; color:#ffd2a6; }
+        .rooms-wrap { padding:2px 0; }
+        .rooms-h { text-align:center; font:700 12px sans-serif; letter-spacing:3px; color:#8b949e; margin:2px 0 8px; }
+        .rooms { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; }
+        .rm { border-radius:14px; padding:10px 8px; text-align:center; background:#171a1f; border:1.5px solid color-mix(in srgb,var(--rc) 55%,transparent); box-shadow:0 0 14px color-mix(in srgb,var(--rc) 25%,transparent); }
+        .rm .rn { font:600 14px sans-serif; color:#c9d1d9; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .rm .rt { font:700 34px 'Courier New',monospace; color:var(--rc); text-shadow:0 0 12px color-mix(in srgb,var(--rc) 55%,transparent); }
+        .rm .rx { display:flex; justify-content:center; gap:10px; font:600 12px sans-serif; color:#8b949e; min-height:16px; }
+        .rm .rx .low { color:#ff4d3a; }
+        @container (min-width:1100px) {
+          .mid { display:flex; flex-direction:column; flex:0 0 clamp(120px,13%,200px); align-self:stretch; }
+          .rooms-wrap { display:flex; flex-direction:column; flex:1; }
+          .rooms { display:flex; flex-direction:column; flex:1; gap:8px; }
+          .rm { flex:1; display:flex; flex-direction:column; justify-content:center; }
+        }
+        ${GL ? `
+        ha-card { background:radial-gradient(900px 600px at 15% 8%,rgba(255,122,26,.30),transparent 60%),radial-gradient(900px 700px at 90% 95%,rgba(194,56,10,.32),transparent 60%),#07040a; }
+        .ctitle { font:600 36px "Segoe UI",sans-serif; fill:#ffd2a6; stroke:none; filter:none; letter-spacing:1px; }
+        .plate { fill:rgba(0,0,0,.30); stroke:rgba(255,200,150,.30); }
+        .pv { fill:#ffe9d6; } .pv.hot { fill:#ff9d42; } .pu { fill:#b9917a; } .big { fill:#ffcf9f; } .ttl { fill:#ffe9d6; } .label { fill:#ffe9d6; } .sub { fill:#b9917a; } .pt { fill:#b9917a; }
+        .neon-t { fill:#ff7a1a; stroke:#ff7a1a; } .neon-t.core { fill:#fff1e0; stroke:#fff; }
+        .tmglow { filter:drop-shadow(0 0 10px rgba(255,122,26,.6)); }
+        .rooms-wrap { background:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,.03)); border:1px solid rgba(255,200,150,.28); border-radius:20px; padding:12px; box-shadow:0 12px 36px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.2); }
+        .rooms-h { color:#b9917a; }
+        .rm { background:rgba(0,0,0,.28); } .rm .rn { color:#e8c8ae; } .rm .rx { color:#b9917a; }
+        ` : ""}
       </style>
       <ha-card>
         <div class="grid" style="--asp:${asp.toFixed(3)}">
           <div class="col">
             <svg class="blk b-main" viewBox="0 0 1000 ${yc - 8}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet">
           <defs>
-            <linearGradient id="gMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#555d67"/><stop offset=".5" stop-color="#2d3238"/><stop offset="1" stop-color="#1d2126"/></linearGradient>
+            ${GL ? '<linearGradient id="gMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".18"/><stop offset="1" stop-color="#ffffff" stop-opacity=".05"/></linearGradient>' : '<linearGradient id="gMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#555d67"/><stop offset=".5" stop-color="#2d3238"/><stop offset="1" stop-color="#1d2126"/></linearGradient>'}
             <linearGradient id="gBrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2c97a"/><stop offset=".5" stop-color="#a98a3c"/><stop offset="1" stop-color="#6d5622"/></linearGradient>
             <linearGradient id="gTank" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a3037"/><stop offset=".35" stop-color="#5b646f"/><stop offset="1" stop-color="#20252b"/></linearGradient>
             <linearGradient id="gRadHot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9166"/><stop offset="1" stop-color="#c73a17"/></linearGradient>
@@ -1509,13 +1957,28 @@ class HestiaFlowCard extends HTMLElement {
             </svg>
             ${oil ? `<svg class="blk b-oil" viewBox="0 ${yc + CH - 6} 1000 ${OH - 8}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet">${bg(yc + CH - 6, OH - 8)}${oilSvg}</svg>` : ""}
           </div>
+          ${roomsL.length ? `<div class="mid"><div class="rooms-wrap"><div class="rooms-h">${PT.rooms}</div><div class="rooms">${roomsL.map((r) => this._roomTile(r)).join("")}</div></div></div>` : ""}
           <div class="col">
             ${cmp ? `<svg class="blk b-comp" viewBox="0 ${yc - 6} 1000 ${CH - 8}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet">${bg(yc - 6, CH - 8)}${compSvg}</svg>` : ""}
             ${sch ? `<svg class="blk b-sched" viewBox="0 0 1000 ${SH}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet">${bg(0, SH)}${schSvg}</svg>` : ""}
-            ${chOn ? `<svg class="blk b-chart" viewBox="0 0 1000 ${CHH}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet">${bg(0, CHH)}${chSvg}</svg>` : ""}
+            ${chOn ? `<div class="chwrap b-chart"><svg class="blk" viewBox="0 0 1000 ${CHH}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet">${bg(0, CHH)}${chSvg}</svg><div class="ctip"></div></div>` : ""}
           </div>
         </div>
       </ha-card>`;
+    if (GL) htmlOut = lfcTone(lfcGlass(htmlOut), c.accent);
+    // Κρατάμε τη θέση κύλισης: η κάρτα ξαναζωγραφίζεται (κάθε λεπτό / όταν αλλάζουν τιμές) και στο κινητό ο browser μπορούσε να σε πάει πάνω-πάνω
+    const scr = [];
+    let hn = this, hh = 0;
+    while (hn && hh++ < 40) {
+      if (hn.nodeType === 1) { const cs = getComputedStyle(hn); if (/(auto|scroll)/.test(cs.overflowY) && hn.scrollHeight > hn.clientHeight) scr.push([hn, hn.scrollTop]); }
+      hn = hn.parentNode || hn.host || null;
+    }
+    const wy = window.scrollY, hOld = this.offsetHeight;
+    if (hOld > 0) this.style.minHeight = hOld + "px";
+    this.shadowRoot.innerHTML = htmlOut;
+    const back = () => { scr.forEach((x) => { if (Math.abs(x[0].scrollTop - x[1]) > 1) x[0].scrollTop = x[1]; }); if (Math.abs(window.scrollY - wy) > 1) window.scrollTo(window.scrollX, wy); };
+    back();
+    requestAnimationFrame(() => { back(); this.style.minHeight = ""; });
 
     const step = (d) => {
       const base = this._pending != null ? this._pending : spNow != null ? spNow : 21;
@@ -1533,6 +1996,48 @@ class HestiaFlowCard extends HTMLElement {
     const tpB = this.shadowRoot.getElementById("tp");
     if (tmB) tmB.addEventListener("click", () => step(-0.5));
     if (tpB) tpB.addEventListener("click", () => step(0.5));
+    const tmBox = this.shadowRoot.getElementById("tmbox");
+    if (tmBox) tmBox.addEventListener("click", () => this._popOpen());
+
+    // διάγραμμα: ένδειξη τιμών με ποντίκι / δάχτυλο
+    const ov = this.shadowRoot.querySelector(".chov");
+    if (ov && this._chInfo) {
+      const I = this._chInfo, svg = ov.ownerSVGElement, wrap = svg.parentNode, tip = wrap.querySelector(".ctip"), cur = svg.querySelector(".chcur");
+      const col = (k) => (I.ser.find((x) => x.k === k) || {}).col;
+      const move = (ev) => {
+        const r = svg.getBoundingClientRect();
+        if (!r.width) return;
+        const xs = ((ev.clientX - r.left) / r.width) * 1000;
+        let i = Math.floor((xs - I.X0) / ((I.X1 - I.X0) / I.NB));
+        i = Math.max(0, Math.min(I.NB - 1, i));
+        const xv = I.xx(i);
+        cur.style.display = "";
+        const ln = cur.querySelector("line");
+        ln.setAttribute("x1", xv); ln.setAttribute("x2", xv);
+        let rows = "", dem = null;
+        I.ser.forEach((s2) => {
+          const v = s2.v[i], cc = cur.querySelector('circle[data-k="' + s2.k + '"]');
+          if (cc) { if (v === null) cc.style.display = "none"; else { cc.style.display = ""; cc.setAttribute("cx", xv); cc.setAttribute("cy", I.yy(v)); } }
+          if (s2.k === "t") dem = v !== null && v > 0;
+          rows += `<div class="r"><i style="background:${s2.col};box-shadow:0 0 8px ${s2.col}"></i>${s2.name}<b>${v === null ? (s2.k === "t" ? "0 °C" : "--") : v.toFixed(1) + " °C"}</b></div>`;
+        });
+        if (dem !== null) rows += `<div class="r" style="margin-top:4px;padding-top:6px;border-top:1px solid rgba(255,200,150,.18);color:#b9917a">⚙️ ${L.demand}<b>${dem ? L.yes : L.no}</b></div>`;
+        const ts = I.t0 + (i + 0.5) * I.bw;
+        const ds = new Date(ts).toLocaleString(I.loc, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+        tip.innerHTML = `<div class="d">${ds}</div>${rows}`;
+        tip.style.display = "block";
+        const sc = r.width / 1000;
+        let left = xv * sc + 16;
+        if (left + tip.offsetWidth > r.width) left = xv * sc - 16 - tip.offsetWidth;
+        tip.style.left = Math.max(0, left) + "px";
+        tip.style.top = Math.max(0, 118 * sc) + "px";
+      };
+      const hide = () => { cur.style.display = "none"; tip.style.display = "none"; };
+      ov.addEventListener("pointermove", move);
+      ov.addEventListener("pointerdown", move);
+      ov.addEventListener("pointerleave", hide);
+      ov.addEventListener("pointercancel", hide);
+    }
 
     this.shadowRoot.querySelectorAll(".sel").forEach((g) => {
       g.addEventListener("click", () => {
@@ -1558,6 +2063,26 @@ class HestiaFlowCard extends HTMLElement {
       g.addEventListener("click", () => { this._schTab = g.getAttribute("data-k"); this._sig = null; this._render(); });
     });
 
+    this.shadowRoot.querySelectorAll(".tpop").forEach((el) => el.addEventListener("click", () => this._fpOpen(el.getAttribute("data-p"))));
+    const orst = this.shadowRoot.querySelector(".oilreset");
+    if (orst) {
+      orst.addEventListener("click", () => {
+        const o = this._oilVals();
+        if (!o) return;
+        const P = LFC_PT[lfcLang(this._hass)] || LFC_PT.en;
+        if (!window.confirm(P.resetAsk)) return;
+        this._cpend = this._cpend || {};
+        ["today", "month", "avg", "stock"].forEach((k) => {
+          const id = o.ids[k];
+          if (!this._hass.states[id]) return;
+          this._cpend[id] = 0;
+          this._hass.callService("input_number", "set_value", { entity_id: id, value: 0 });
+        });
+        this._sig = null; this._render();
+        clearTimeout(this._cpt);
+        this._cpt = setTimeout(() => { this._cpend = {}; this._sig = null; this._render(); }, 4000);
+      });
+    }
     const ob = this.shadowRoot.querySelector(".oilbuy");
     if (ob) {
       ob.addEventListener("click", () => {
@@ -1592,4 +2117,4 @@ if (!window.customCards.some((x) => x.type === "hestia-flow-card")) window.custo
   description: "Heating boiler, hot-water tank, radiators, underfloor, 3-way valves and Turbo - el / en / de",
   preview: false,
 });
-console.info("%c HESTIA-FLOW-CARD %c v1.0.0 · by Mouxritsa and Claude ", "background:#ff3fd8;color:#000;font-weight:700", "background:#222;color:#fff");
+console.info("%c HESTIA-FLOW-CARD %c v1.0.1 · by Mouxritsa and Claude ", "background:#ff3fd8;color:#000;font-weight:700", "background:#222;color:#fff");
