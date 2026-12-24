@@ -1,5 +1,10 @@
 # Hestia Flow Card · Ελληνικά
 
+<h1>
+  <img src="examples/Hestia Flow card 512.png" width="48" height="48" align="absmiddle" alt="Hestia Flow Card Logo">
+  Hestia Flow Card
+</h1>
+
 **Έκδοση v1.0.1** · Μια κάρτα για το Home Assistant που ζωγραφίζει σε ολόκληρη την οθόνη τον **λέβητα πετρελαίου σου** με κινούμενο νερό, φλόγα, θερμοκρασίες, πετρέλαιο, πρόγραμμα ωρών και διάγραμμα.
 
 > 🇬🇧 The main README is in English: [README.md](README.md). Αυτή η σελίδα είναι ο ίδιος οδηγός στα ελληνικά, γραμμένος απλά και βήμα βήμα.
