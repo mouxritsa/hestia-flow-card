@@ -1,5 +1,11 @@
 # Hestia Flow Card
 
+<h1>
+  <img src="examples/Hestia Flow card 512.png" width="48" height="48" align="absmiddle" alt="Hestia Flow Card Logo">
+  Hestia Flow Card
+</h1>
+
+
 **Version v1.0.1** · A full-screen, animated flow card for a **heating boiler** in Home Assistant.
 
 🇬🇷 **Ελληνικός οδηγός / Greek guide: [README.el.md](README.el.md)**
