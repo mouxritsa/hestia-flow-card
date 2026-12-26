@@ -1,5 +1,5 @@
 /*
- * Hestia Flow Card  v1.0.1
+ * Hestia Flow Card  v1.1.0
  * A full-screen animated flow card for a heating boiler in Home Assistant.
  *
  * This is my FIRST attempt at a Home Assistant card - please be kind and
@@ -65,6 +65,10 @@
  *  theme: glass                      # { optional: "glass" = dark orange glass look, popup for the thermostat, tooltip in the chart. Not set = classic look }
  *  room1_name: Living room           # { optional rooms (up to 8): room1_name, room1_temp, room1_humidity, room1_battery ... room8_* }
  *  room1_temp: sensor.xxx            # { temperature sensor of the room; humidity and battery sensors are optional }
+ *  show_alerts: true                 # false = never show the alert banner (low oil, silent sensors)
+ *  stale_minutes: 120                # { warn when a sensor sends nothing for N minutes; 0 = off }
+ *  oil_low_liters: 100               # { warn when the tank is below N litres; 0 = off }
+ *  away_entity: input_boolean.hestia_away  /  away_temp_entity: input_number.hestia_away_temp   # { "away" button in the thermostat window }
  *  preset_night: 18                  # { glass theme: 3 quick buttons in the thermostat window (default 18 / 21 / 22) }
  *  fit_height: true                  # wide screens: fit the whole card in the window height (no side scrollbar). false = normal height, scroll
  * ======================================================================
@@ -116,7 +120,7 @@ const LFC_TR = {
     turboOn: "ΕΝΕΡΓΟ · πάτα για σβήσιμο",
     turboOff: "ΑΝΕΝΕΡΓΟ · πάτα για άναμμα",
     noTurbo: "Διάλεξε κουμπί Turbo στις ρυθμίσεις της κάρτας",
-    oil: {"title":"Πετρέλαιο · κόστος","today":"Σήμερα","month":"Αυτόν τον μήνα","avg":"Μέση τιμή","stock":"Στο ντεπόζιτο ≈","nozzle":"Μπεκ (GPH)","lph":"= {x} L/ώρα","buyL":"Νέα αγορά · λίτρα","buyP":"Τιμή αγοράς (€/L)","btn":"ΚΑΤΑΧΩΡΗΣΗ ΑΓΟΡΑΣ","ask":"Καταχώρηση αγοράς: {l} λίτρα στα {p} €/L;","est":"εκτίμηση"},
+    oil: {"title":"Πετρέλαιο · κόστος (εκτίμηση)","today":"Σήμερα","month":"Αυτόν τον μήνα","avg":"Μέση τιμή","stock":"Στο ντεπόζιτο ≈","nozzle":"Μπεκ (GPH)","lph":"= {x} L/ώρα","buyL":"Νέα αγορά · λίτρα","buyP":"Τιμή αγοράς (€/L)","btn":"ΚΑΤΑΧΩΡΗΣΗ ΑΓΟΡΑΣ","ask":"Καταχώρηση αγοράς: {l} λίτρα στα {p} €/L;","est":"εκτίμηση"},
     sch: {"title":"Πρόγραμμα θερμοκρασίας","on":"ΕΝΕΡΓΟ","off":"ΚΛΕΙΣΤΟ","m7":"7 ΗΜΕΡΕΣ","m52":"5 + 2","zones":"Ζώνες","wd":"Δευτέρα–Παρασκευή","we":"Σαββατοκύριακο","now":"Τώρα ισχύει","from":"από","next":"Επόμενο"},
     chart: {"title":"Διάγραμμα αντιστάθμισης","h6":"6 ΩΡΕΣ","h24":"24 ΩΡΕΣ","d7":"7 ΗΜΕΡΕΣ","t":"Στόχος καμπύλης","s":"Θερμοκρασία παροχής","r":"Εσωτερική","o":"Εξωτερική","nodata":"Δεν υπάρχουν δεδομένα ιστορικού"},
     side: {"comp": "Αντιστάθμιση", "cr": "Σώματα", "cu": "Ενδοδάπεδια", "water": "Νερό τώρα", "noheat": "χωρίς θέρμανση", "base": "Βάση", "slope": "Κλίση", "shift": "Μετατόπιση", "min": "Ελάχιστο", "max": "Μέγιστο", "cut": "Αποκοπή", "hbase": "Θερμοκρασία νερού όταν έξω είναι 0 °C", "hslope": "°C νερού για κάθε 1 °C πιο κρύο έξω", "hshift": "°C νερού για κάθε 1 °C που ο θερμοστάτης είναι πάνω από 21 °C", "hmin": "Ποτέ λιγότερο από αυτό όταν θερμαίνει", "hmax": "Ποτέ περισσότερο από αυτό", "hcut": "Από αυτή την εξωτερική και πάνω δεν ζητά θέρμανση", "weather": "ΚΑΙΡΟΣ", "hum": "Υγρασία", "wind": "Άνεμος", "pres": "Πίεση", "outs": "Έξω", "off": "Περιθώριο επιστροφής", "stop": "Σβήνει όταν επιστροφή", "supn": "Εξαγωγή τώρα", "retn": "Επιστροφή τώρα", "hoff": "Ο λέβητας σβήνει όταν η επιστροφή φτάσει (στόχος μείον αυτό). 0 = σβήνει όταν η επιστροφή φτάσει τον στόχο"},
@@ -187,7 +191,7 @@ const LFC_TR = {
     turboOn: "ACTIVE · tap to turn off",
     turboOff: "INACTIVE · tap to turn on",
     noTurbo: "Choose the Turbo button in the card settings",
-    oil: {"title":"Oil · cost","today":"Today","month":"This month","avg":"Average price","stock":"In the tank ≈","nozzle":"Nozzle (GPH)","lph":"= {x} L/hour","buyL":"New purchase · litres","buyP":"Purchase price (€/L)","btn":"RECORD PURCHASE","ask":"Record purchase: {l} litres at {p} €/L?","est":"estimate"},
+    oil: {"title":"Oil · cost (estimate)","today":"Today","month":"This month","avg":"Average price","stock":"In the tank ≈","nozzle":"Nozzle (GPH)","lph":"= {x} L/hour","buyL":"New purchase · litres","buyP":"Purchase price (€/L)","btn":"RECORD PURCHASE","ask":"Record purchase: {l} litres at {p} €/L?","est":"estimate"},
     sch: {"title":"Temperature schedule","on":"ON","off":"OFF","m7":"7 DAYS","m52":"5 + 2","zones":"Slots","wd":"Monday–Friday","we":"Weekend","now":"Now","from":"since","next":"Next"},
     chart: {"title":"Compensation chart","h6":"6 HOURS","h24":"24 HOURS","d7":"7 DAYS","t":"Curve target","s":"Supply temperature","r":"Indoor","o":"Outdoor","nodata":"No history data"},
     side: {"comp": "Compensation", "cr": "Radiators", "cu": "Underfloor", "water": "Water now", "noheat": "no heating", "base": "Base", "slope": "Slope", "shift": "Shift", "min": "Minimum", "max": "Maximum", "cut": "Cut-off", "hbase": "Water temperature when it is 0 °C outside", "hslope": "°C of water for every 1 °C colder outside", "hshift": "°C of water for every 1 °C the thermostat is above 21 °C", "hmin": "Never less than this when heating", "hmax": "Never more than this", "hcut": "At or above this outdoor temperature no heating is requested", "weather": "WEATHER", "hum": "Humidity", "wind": "Wind", "pres": "Pressure", "outs": "Outside", "off": "Return margin", "stop": "Off when return", "supn": "Supply now", "retn": "Return now", "hoff": "Boiler switches off when the return water reaches (target minus this). 0 = when the return reaches the target"},
@@ -258,7 +262,7 @@ const LFC_TR = {
     turboOn: "AKTIV · zum Ausschalten tippen",
     turboOff: "INAKTIV · zum Einschalten tippen",
     noTurbo: "Wähle die Turbo-Taste in den Karteneinstellungen",
-    oil: {"title":"Öl · Kosten","today":"Heute","month":"Dieser Monat","avg":"Durchschnittspreis","stock":"Im Tank ≈","nozzle":"Düse (GPH)","lph":"= {x} L/Stunde","buyL":"Neuer Kauf · Liter","buyP":"Kaufpreis (€/L)","btn":"KAUF BUCHEN","ask":"Kauf buchen: {l} Liter zu {p} €/L?","est":"Schätzung"},
+    oil: {"title":"Öl · Kosten (Schätzung)","today":"Heute","month":"Dieser Monat","avg":"Durchschnittspreis","stock":"Im Tank ≈","nozzle":"Düse (GPH)","lph":"= {x} L/Stunde","buyL":"Neuer Kauf · Liter","buyP":"Kaufpreis (€/L)","btn":"KAUF BUCHEN","ask":"Kauf buchen: {l} Liter zu {p} €/L?","est":"Schätzung"},
     sch: {"title":"Temperaturprogramm","on":"AN","off":"AUS","m7":"7 TAGE","m52":"5 + 2","zones":"Zeitfenster","wd":"Montag–Freitag","we":"Wochenende","now":"Jetzt","from":"seit","next":"Nächste"},
     chart: {"title":"Kompensationsdiagramm","h6":"6 STD","h24":"24 STD","d7":"7 TAGE","t":"Kurvenziel","s":"Vorlauftemperatur","r":"Innen","o":"Außen","nodata":"Keine Verlaufsdaten"},
     side: {"comp": "Kompensation", "cr": "Heizkörper", "cu": "Fußbodenheizung", "water": "Wasser jetzt", "noheat": "keine Heizung", "base": "Basis", "slope": "Steilheit", "shift": "Verschiebung", "min": "Minimum", "max": "Maximum", "cut": "Abschaltung", "hbase": "Wassertemperatur bei 0 °C Außentemperatur", "hslope": "°C Wasser pro 1 °C kälter draußen", "hshift": "°C Wasser pro 1 °C, die der Thermostat über 21 °C liegt", "hmin": "Beim Heizen nie weniger als dies", "hmax": "Nie mehr als dies", "hcut": "Ab dieser Außentemperatur wird nicht geheizt", "weather": "WETTER", "hum": "Feuchte", "wind": "Wind", "pres": "Druck", "outs": "Außen", "off": "Rücklauf-Abstand", "stop": "Aus bei Rücklauf", "supn": "Vorlauf jetzt", "retn": "Rücklauf jetzt", "hoff": "Der Kessel schaltet ab, wenn der Rücklauf (Ziel minus dieser Wert) erreicht. 0 = wenn der Rücklauf das Ziel erreicht"},
@@ -480,9 +484,9 @@ const lfcEsc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (m) => ({ "
 
 // ---------- Στυλ «γυαλί» (theme: glass) και δωμάτια ----------
 const LFC_PT = {
-  el: { tap: "πάτα για ρύθμιση", target: "ΣΤΟΧΟΣ", heating: "🔥 Θερμαίνει", idle: "Σε αδράνεια", roomNow: "Δωμάτιο τώρα", apply: "ΕΦΑΡΜΟΓΗ", cancel: "ΑΚΥΡΟ", rooms: "ΔΩΜΑΤΙΑ", night: "🌙 Βράδυ", comfort: "🏠 Άνεση", warm: "☀️ Ζέστη", next: "Επόμενο", room: "δωμάτιο", reset: "ΜΗΔΕΝΙΣΜΟΣ", resetAsk: "Να μηδενιστούν ΟΛΑ τα δεδομένα πετρελαίου (σήμερα, μήνας, μέση τιμή, λίτρα στο ντεπόζιτο);\n\nΟ μπεκ δεν αλλάζει. Μετά καταχωρείς ξανά την αγορά σου από την αρχή.", close: "ΚΛΕΙΣΙΜΟ", day: "ΩΡΑ", tmp: "ΘΕΡΜ.", zon: "Ζώνες", curve: "Καμπύλη με τις νέες τιμές", glass: "Γυαλί (σκούρο πορτοκαλί)" },
-  en: { tap: "tap to adjust", target: "TARGET", heating: "🔥 Heating", idle: "Idle", roomNow: "Room now", apply: "APPLY", cancel: "CANCEL", rooms: "ROOMS", night: "🌙 Night", comfort: "🏠 Comfort", warm: "☀️ Warm", next: "Next", room: "room", reset: "RESET", resetAsk: "Reset ALL oil data (today, month, average price, litres in the tank)?\n\nThe nozzle stays as it is. Then log your purchase again from the start.", close: "CLOSE", day: "TIME", tmp: "TEMP", zon: "Zones", curve: "Curve with the new values", classic: "Classic", glass: "Glass (dark orange)" },
-  de: { tap: "zum Einstellen tippen", target: "ZIEL", heating: "🔥 Heizt", idle: "Bereit", roomNow: "Raum jetzt", apply: "ÜBERNEHMEN", cancel: "ABBRECHEN", rooms: "RÄUME", night: "🌙 Nacht", comfort: "🏠 Komfort", warm: "☀️ Warm", next: "Nächste", room: "Raum", reset: "ZURÜCKSETZEN", resetAsk: "ALLE Öl-Daten zurücksetzen (heute, Monat, Durchschnittspreis, Liter im Tank)?\n\nDie Düse bleibt. Danach den Kauf neu eintragen.", close: "SCHLIESSEN", day: "ZEIT", tmp: "TEMP", zon: "Zonen", curve: "Kurve mit den neuen Werten", classic: "Klassisch", glass: "Glas (dunkles Orange)" },
+  el: { away: "🏖 ΛΕΙΠΩ", awayB: "🏖 ΛΕΙΠΩ", dAbbr: "ημ.", lowOil: "Λίγο πετρέλαιο: {x} L", sGone: "δεν βρέθηκε: {x}", sUnav: "μη διαθέσιμο: {x}", sStale: "{x} δεν στέλνει {m} λεπτά", copy: "Αντιγραφή από", tap: "πάτα για ρύθμιση", target: "ΣΤΟΧΟΣ", heating: "🔥 Θερμαίνει", idle: "Σε αδράνεια", roomNow: "Δωμάτιο τώρα", apply: "ΕΦΑΡΜΟΓΗ", cancel: "ΑΚΥΡΟ", rooms: "ΔΩΜΑΤΙΑ", night: "🌙 Βράδυ", comfort: "🏠 Άνεση", warm: "☀️ Ζέστη", next: "Επόμενο", room: "δωμάτιο", reset: "ΜΗΔΕΝΙΣΜΟΣ", resetAsk: "Να μηδενιστούν ΟΛΑ τα δεδομένα πετρελαίου (σήμερα, μήνας, μέση τιμή, λίτρα στο ντεπόζιτο);\n\nΟ μπεκ δεν αλλάζει. Μετά καταχωρείς ξανά την αγορά σου από την αρχή.", close: "ΚΛΕΙΣΙΜΟ", day: "ΩΡΑ", tmp: "ΘΕΡΜ.", zon: "Ζώνες", curve: "Καμπύλη με τις νέες τιμές", glass: "Γυαλί (σκούρο πορτοκαλί)" },
+  en: { away: "🏖 AWAY", awayB: "🏖 AWAY", dAbbr: "d", lowOil: "Low heating oil: {x} L", sGone: "not found: {x}", sUnav: "unavailable: {x}", sStale: "{x} silent for {m} min", copy: "Copy from", tap: "tap to adjust", target: "TARGET", heating: "🔥 Heating", idle: "Idle", roomNow: "Room now", apply: "APPLY", cancel: "CANCEL", rooms: "ROOMS", night: "🌙 Night", comfort: "🏠 Comfort", warm: "☀️ Warm", next: "Next", room: "room", reset: "RESET", resetAsk: "Reset ALL oil data (today, month, average price, litres in the tank)?\n\nThe nozzle stays as it is. Then log your purchase again from the start.", close: "CLOSE", day: "TIME", tmp: "TEMP", zon: "Zones", curve: "Curve with the new values", classic: "Classic", glass: "Glass (dark orange)" },
+  de: { away: "🏖 ABWESEND", awayB: "🏖 ABWESEND", dAbbr: "T", lowOil: "Wenig Heizöl: {x} L", sGone: "nicht gefunden: {x}", sUnav: "nicht verfügbar: {x}", sStale: "{x} sendet seit {m} Min. nichts", copy: "Kopieren von", tap: "zum Einstellen tippen", target: "ZIEL", heating: "🔥 Heizt", idle: "Bereit", roomNow: "Raum jetzt", apply: "ÜBERNEHMEN", cancel: "ABBRECHEN", rooms: "RÄUME", night: "🌙 Nacht", comfort: "🏠 Komfort", warm: "☀️ Warm", next: "Nächste", room: "Raum", reset: "ZURÜCKSETZEN", resetAsk: "ALLE Öl-Daten zurücksetzen (heute, Monat, Durchschnittspreis, Liter im Tank)?\n\nDie Düse bleibt. Danach den Kauf neu eintragen.", close: "SCHLIESSEN", day: "ZEIT", tmp: "TEMP", zon: "Zonen", curve: "Kurve mit den neuen Werten", classic: "Klassisch", glass: "Glas (dunkles Orange)" },
 };
 const LFC_ROOM_LBL = {
   el: { group: "Δωμάτιο", name: "Όνομα", temp: "Θερμοκρασία (sensor)", humidity: "Υγρασία (sensor, προαιρετικό)", battery: "Μπαταρία αισθητήρα (sensor, προαιρετικό)" },
@@ -617,9 +621,9 @@ class HestiaFlowCard extends HTMLElement {
     const ents = (d) => ({ entity: { domain: d } });
     const bool = { boolean: {} };
     const TT = {
-      el: ["🟢 1 · Μόνο ένδειξη (θερμοστάτης + 3 αισθητήρες)", "🔵 2 · Αντιστάθμιση (χρειάζεται ρελέ)", "🟠 3 · Turbo και boiler (ρελέ, τρίοδες)", "🔴 4 · Ενδοδάπεδα ⚠ χρειάζεται τρίοδη βάνα ανάμιξης"],
-      en: ["🟢 1 · Only look (thermostat + 3 sensors)", "🔵 2 · Compensation (needs a relay)", "🟠 3 · Turbo and tank (relay, 3-way valves)", "🔴 4 · Underfloor ⚠ needs a 3-way mixing valve"],
-      de: ["🟢 1 · Nur Anzeige (Thermostat + 3 Sensoren)", "🔵 2 · Kompensation (braucht ein Relais)", "🟠 3 · Turbo und Speicher (Relais, 3-Wege-Ventile)", "🔴 4 · Fußbodenheizung ⚠ braucht ein 3-Wege-Mischventil"],
+      el: ["🟢 1 · Μόνο ένδειξη (θερμοστάτης + 3 αισθητήρες)", "🔵 2 · Αντιστάθμιση (χρειάζεται ρελέ)", "🟠 3 · Turbo και boiler (ρελέ, τρίοδες)", "🔴 4 · Ενδοδάπεδα ⚠ χρειάζεται τρίοδη βάνα ανάμιξης", "🌡 5 · Δωμάτια (έως 8 αισθητήρες χώρου)"],
+      en: ["🟢 1 · Only look (thermostat + 3 sensors)", "🔵 2 · Compensation (needs a relay)", "🟠 3 · Turbo and tank (relay, 3-way valves)", "🔴 4 · Underfloor ⚠ needs a 3-way mixing valve", "🌡 5 · Rooms (up to 8 room sensors)"],
+      de: ["🟢 1 · Nur Anzeige (Thermostat + 3 Sensoren)", "🔵 2 · Kompensation (braucht ein Relais)", "🟠 3 · Turbo und Speicher (Relais, 3-Wege-Ventile)", "🔴 4 · Fußbodenheizung ⚠ braucht ein 3-Wege-Mischventil", "🌡 5 · Räume (bis zu 8 Raumsensoren)"],
     };
     const T = TT[lfcLang()] || TT.en;
     const grp = (n, title, schema, expanded) => ({ type: "expandable", name: "lfc_level" + n, title: title, flatten: true, expanded: !!expanded, schema: schema });
@@ -645,6 +649,9 @@ class HestiaFlowCard extends HTMLElement {
           { name: "preset_night", selector: { number: { min: 10, max: 30, step: 0.5, mode: "box", unit_of_measurement: "°C" } } },
           { name: "preset_comfort", selector: { number: { min: 10, max: 30, step: 0.5, mode: "box", unit_of_measurement: "°C" } } },
           { name: "preset_warm", selector: { number: { min: 10, max: 30, step: 0.5, mode: "box", unit_of_measurement: "°C" } } },
+          { name: "stale_minutes", selector: { number: { min: 0, max: 1440, step: 5, mode: "box", unit_of_measurement: "min" } } },
+          { name: "away_entity", selector: ent("input_boolean") },
+          { name: "away_temp_entity", selector: ent("input_number") },
         ], true),
         grp(2, T[1], [
           { name: "relay6", selector: ent("switch") },
@@ -658,6 +665,7 @@ class HestiaFlowCard extends HTMLElement {
           { name: "chart_room_entity", selector: ent("sensor") },
           { name: "fit_height", selector: bool },
           { name: "show_oil_litres", selector: bool },
+          { name: "oil_low_liters", selector: { number: { min: 0, max: 5000, step: 10, mode: "box", unit_of_measurement: "L" } } },
         ]),
         grp(3, T[2], [
           { name: "relay7", selector: ent("switch") },
@@ -668,12 +676,6 @@ class HestiaFlowCard extends HTMLElement {
           { name: "triodos_entity", selector: ents(["binary_sensor", "switch", "input_boolean", "sensor"]) },
           { name: "circulator_entity", selector: ents(["switch", "input_boolean", "binary_sensor"]) },
         ]),
-        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ type: "expandable", name: "lfc_room" + i, title: "🌡 " + (LFC_ROOM_LBL[lfcLang()] || LFC_ROOM_LBL.en).group + " " + i, flatten: true, expanded: false, schema: [
-          { name: "room" + i + "_name", selector: { text: {} } },
-          { name: "room" + i + "_temp", selector: ent("sensor") },
-          { name: "room" + i + "_humidity", selector: ent("sensor") },
-          { name: "room" + i + "_battery", selector: ent("sensor") },
-        ] })),
         grp(4, T[3], [
           { name: "has_underfloor", selector: bool },
           { name: "underfloor_entity", selector: ents(["input_boolean", "switch"]) },
@@ -681,12 +683,18 @@ class HestiaFlowCard extends HTMLElement {
           { name: "triodos_uf_entity", selector: ents(["binary_sensor", "switch", "input_boolean", "sensor"]) },
           { name: "underfloor_max_temp", selector: { number: { min: 25, max: 60, step: 1, mode: "box", unit_of_measurement: "°C" } } },
         ]),
+        grp(5, T[4], [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ type: "expandable", name: "lfc_room" + i, title: "🌡 " + (LFC_ROOM_LBL[lfcLang()] || LFC_ROOM_LBL.en).group + " " + i, flatten: true, expanded: false, schema: [
+          { name: "room" + i + "_name", selector: { text: {} } },
+          { name: "room" + i + "_temp", selector: ent("sensor") },
+          { name: "room" + i + "_humidity", selector: ent("sensor") },
+          { name: "room" + i + "_battery", selector: ent("sensor") },
+        ] })), false),
       ],
       computeLabel: (schema) => {
         const lg = lfcLang();
         const m = /^room(\d)_(name|temp|humidity|battery)$/.exec(schema.name);
         if (m) return ((LFC_ROOM_LBL[lg] || LFC_ROOM_LBL.en)[m[2]]) + " (" + m[1] + ")";
-        const PL = { accent: { el: "Χρώμα (στυλ γυαλί)", en: "Colour (glass style)", de: "Farbe (Glas-Stil)" }, theme: { el: "Στυλ κάρτας", en: "Card style", de: "Kartenstil" }, preset_night: { el: "Γρήγορο κουμπί «Βράδυ» (°C)", en: "Quick button Night (°C)", de: "Schnelltaste Nacht (°C)" }, preset_comfort: { el: "Γρήγορο κουμπί «Άνεση» (°C)", en: "Quick button Comfort (°C)", de: "Schnelltaste Komfort (°C)" }, preset_warm: { el: "Γρήγορο κουμπί «Ζέστη» (°C)", en: "Quick button Warm (°C)", de: "Schnelltaste Warm (°C)" } };
+        const PL = { stale_minutes: { el: "Σιωπηλός αισθητήρας μετά από (λεπτά, 0 = όχι)", en: "Silent sensor after (minutes, 0 = off)", de: "Sensor still nach (Minuten, 0 = aus)" }, away_entity: { el: "Διακόπτης «λείπω» (input_boolean)", en: "Away switch (input_boolean)", de: "Abwesenheits-Schalter (input_boolean)" }, away_temp_entity: { el: "Θερμοκρασία «λείπω» (input_number)", en: "Away temperature (input_number)", de: "Abwesenheits-Temperatur (input_number)" }, oil_low_liters: { el: "Ειδοποίηση λίγου πετρελαίου (L, 0 = όχι)", en: "Low oil warning (L, 0 = off)", de: "Warnung wenig Öl (L, 0 = aus)" }, accent: { el: "Χρώμα (στυλ γυαλί)", en: "Colour (glass style)", de: "Farbe (Glas-Stil)" }, theme: { el: "Στυλ κάρτας", en: "Card style", de: "Kartenstil" }, preset_night: { el: "Γρήγορο κουμπί «Βράδυ» (°C)", en: "Quick button Night (°C)", de: "Schnelltaste Nacht (°C)" }, preset_comfort: { el: "Γρήγορο κουμπί «Άνεση» (°C)", en: "Quick button Comfort (°C)", de: "Schnelltaste Komfort (°C)" }, preset_warm: { el: "Γρήγορο κουμπί «Ζέστη» (°C)", en: "Quick button Warm (°C)", de: "Schnelltaste Warm (°C)" } };
         if (PL[schema.name]) return PL[schema.name][lg] || PL[schema.name].en;
         return (LFC_LABELS[lg] || LFC_LABELS.en)[schema.name] || schema.name;
       },
@@ -859,6 +867,41 @@ class HestiaFlowCard extends HTMLElement {
     return { ids: { on: "input_boolean.hestia_sch_on", mode: "input_select.hestia_sch_mode", n: "input_number.hestia_sch_n_" + tab }, on: this._st("input_boolean.hestia_sch_on") === "on", mode: mode, n: ns[tab], tab: tab, todayK: todayK, prog: { d7: slots("d7", ns.d7), mf: slots("mf", ns.mf), ss: slots("ss", ns.ss) } };
   }
 
+  // Βοηθός «λείπω»: input_boolean + input_number (μόνο αν υπάρχει ο διακόπτης)
+  _awT() {
+    return this._popAwayT != null ? this._popAwayT : this._awayInfo().temp;
+  }
+  _awayInfo() {
+    const c = this._config || {}, S = this._hass ? this._hass.states : {};
+    const id = c.away_entity || "input_boolean.hestia_away", tid = c.away_temp_entity || "input_number.hestia_away_temp";
+    const tv = parseFloat((S[tid] || {}).state);
+    return { id: id, tid: tid, exists: !!S[id], on: !!S[id] && S[id].state === "on", temp: isNaN(tv) ? 15 : tv };
+  }
+
+  // Ειδοποιήσεις στην κάρτα: λίγο πετρέλαιο, αισθητήρες που λείπουν / δεν στέλνουν
+  _alerts(PT, L, oil) {
+    const c = this._config || {}, S = this._hass ? this._hass.states : {}, out = [];
+    const sm = parseFloat(c.stale_minutes), stale = isNaN(sm) ? 120 : sm;
+    const nm = (id, lbl) => lbl || (S[id] && S[id].attributes && S[id].attributes.friendly_name) || id;
+    const chk = (id, lbl, noStale) => {
+      if (!id) return;
+      const e = S[id], n = nm(id, lbl);
+      if (!e) { out.push(PT.sGone.replace("{x}", id)); return; }
+      if (e.state === "unavailable" || e.state === "unknown") { out.push(PT.sUnav.replace("{x}", n)); return; }
+      if (noStale || stale <= 0) return;
+      const d = Date.parse(e.last_reported || e.last_updated || e.last_changed);
+      if (isNaN(d)) return;
+      const m = Math.floor((Date.now() - d) / 60000);
+      if (m >= stale) out.push(PT.sStale.replace("{x}", n).replace("{m}", String(m)));
+    };
+    const ol = parseFloat(c.oil_low_liters), low = isNaN(ol) ? 100 : ol;
+    if (oil && oil.stock !== null && low > 0 && oil.stock > 0 && oil.stock < low) out.push(PT.lowOil.replace("{x}", oil.stock.toFixed(0)));
+    chk(c.outdoor_temp, L.outdoor); chk(c.supply_temp); chk(c.return_temp); chk(c.boiler_temp);
+    chk(c.climate_entity, null, true);
+    for (let i = 1; i <= 8; i++) if (c["room" + i + "_temp"]) chk(c["room" + i + "_temp"], String(c["room" + i + "_name"] || ""));
+    return out;
+  }
+
   // Πάνελ πετρελαίου: βοηθοί input_number.hestia_oil_* (null = δεν υπάρχουν -> το πάνελ δεν φαίνεται)
   _oilVals() {
     const c = this._config || {};
@@ -896,6 +939,9 @@ class HestiaFlowCard extends HTMLElement {
     if (!st) return;
     const sp = parseFloat((st.attributes || {}).temperature);
     this._popV = isNaN(sp) ? 21 : sp;
+    this._popAway = this._awayInfo().on;
+    this._popPrevV = null;
+    this._popAwayT = null;
     this._popClose();
     const h = document.createElement("div");
     h.style.cssText = "position:fixed;inset:0;z-index:2147483000";
@@ -906,6 +952,10 @@ class HestiaFlowCard extends HTMLElement {
     window.addEventListener("keydown", this._popKey);
     this._popDraw();
     this._popPaint();
+  }
+  _popAcc() {
+    const c = this._config || {};
+    return c.theme === "glass" ? c.accent : "green";
   }
   _popClose() {
     if (this._popHost) { this._popHost.remove(); this._popHost = null; }
@@ -924,6 +974,7 @@ class HestiaFlowCard extends HTMLElement {
     if (!sr) return;
     const c = this._config, P = LFC_PT[lfcLang(this._hass)] || LFC_PT.en;
     const lim = this._popLim(), lo = lim[0], hi = lim[1];
+    const aw = this._awayInfo();
     const pr = (k, d) => { const v = parseFloat(c[k]); return isNaN(v) ? d : v; };
     const presets = [[P.night, pr("preset_night", 18)], [P.comfort, pr("preset_comfort", 21)], [P.warm, pr("preset_warm", 22)]];
     let ticks = "";
@@ -939,21 +990,43 @@ class HestiaFlowCard extends HTMLElement {
             <div class="st" id="st"></div><div class="rn" id="rn"></div>
             <div class="pmr"><div class="pm" id="pm">−</div><div class="pm" id="pp">+</div></div>
             <div class="chips">${presets.map((p, i) => `<span class="chip" data-v="${p[1]}">${p[0]} ${p[1]}°</span>`).join("")}</div>
+            ${aw.exists ? `<div class="chips awr"><span class="chip" id="awb">${P.away} ${aw.temp.toFixed(1)}°</span><span class="chip" id="awm">−</span><span class="chip" id="awp">+</span></div>` : ""}
             <div class="nx" id="nx" style="display:none"></div>
             <div class="rl" id="rl"></div>
             <div class="act"><div class="bn cn" id="cn">${P.cancel}</div><div class="bn ok" id="ok">${P.apply}</div></div>
           </div>
         </div>
-      </div></div>`, c.accent);
+      </div></div>`, this._popAcc());
     const $ = (id) => sr.getElementById ? sr.getElementById(id) : sr.querySelector("#" + id);
     const clamp = (v) => Math.min(hi, Math.max(lo, Math.round(v * 2) / 2));
-    const setV = (v) => { this._popV = clamp(v); this._popPaint(); };
+    const setV = (v) => { this._popAway = false; this._popV = clamp(v); this._popPaint(); };
+    const awb = sr.querySelector("#awb");
+    if (awb) awb.addEventListener("click", () => {
+      if (this._popAway) {
+        this._popAway = false;
+        let back = this._schCur != null ? this._schCur : this._popPrevV;
+        if (back == null) { try { const q = parseFloat(localStorage.getItem("hestia_pre_away")); if (!isNaN(q)) back = q; } catch (e) {} }
+        if (back != null) this._popV = clamp(back);
+      }
+      else { this._popAway = true; this._popPrevV = this._popV; this._popV = this._awT(); }
+      this._popPaint();
+    });
+    const awStep = (d) => {
+      const a = (this._hass.states[aw.tid] || {}).attributes || {};
+      const lo2 = a.min != null ? parseFloat(a.min) : 5, hi2 = a.max != null ? parseFloat(a.max) : 25;
+      this._popAwayT = Math.min(hi2, Math.max(lo2, Math.round((this._awT() + d * 0.5) * 2) / 2));
+      if (this._popAway) this._popV = this._popAwayT;
+      this._popPaint();
+    };
+    const awm = sr.querySelector("#awm"), awp = sr.querySelector("#awp");
+    if (awm) awm.addEventListener("click", () => awStep(-1));
+    if (awp) awp.addEventListener("click", () => awStep(1));
     $("x").addEventListener("click", () => this._popClose());
     $("cn").addEventListener("click", () => this._popClose());
     sr.querySelector(".ov").addEventListener("pointerdown", (e) => { if (e.target.classList.contains("ov")) this._popClose(); });
     $("pm").addEventListener("click", () => setV(this._popV - 0.5));
     $("pp").addEventListener("click", () => setV(this._popV + 0.5));
-    sr.querySelectorAll(".chip").forEach((el) => el.addEventListener("click", () => setV(parseFloat(el.getAttribute("data-v")))));
+    sr.querySelectorAll(".chips:not(.awr) .chip").forEach((el) => el.addEventListener("click", () => setV(parseFloat(el.getAttribute("data-v")))));
     const trk = $("trk");
     const fromY = (e) => { const r = trk.getBoundingClientRect(); setV(lo + (1 - (e.clientY - r.top) / r.height) * (hi - lo)); };
     trk.addEventListener("pointerdown", (e) => { trk.setPointerCapture(e.pointerId); this._popDrag = true; fromY(e); });
@@ -961,7 +1034,12 @@ class HestiaFlowCard extends HTMLElement {
     trk.addEventListener("pointerup", () => { this._popDrag = false; });
     trk.addEventListener("pointercancel", () => { this._popDrag = false; });
     $("ok").addEventListener("click", () => {
-      const v = this._popV, c2 = this._config;
+      const c2 = this._config, aw2 = this._awayInfo();
+      if (aw2.exists && !!this._popAway !== aw2.on) this._hass.callService("input_boolean", this._popAway ? "turn_on" : "turn_off", { entity_id: aw2.id });
+      const awTv = this._awT();
+      if (aw2.exists && this._popAway && !aw2.on && this._popPrevV != null) { try { localStorage.setItem("hestia_pre_away", String(this._popPrevV)); } catch (e) {} }
+      if (aw2.exists && this._popAwayT != null && Math.abs(this._popAwayT - aw2.temp) > 1e-9 && this._hass.states[aw2.tid]) this._hass.callService("input_number", "set_value", { entity_id: aw2.tid, value: this._popAwayT });
+      const v = this._popAway ? awTv : this._popV;
       this._pending = v; this._sig = null; this._render();
       this._hass.callService("climate", "set_temperature", { entity_id: c2.climate_entity, temperature: v });
       clearTimeout(this._pt);
@@ -985,7 +1063,8 @@ class HestiaFlowCard extends HTMLElement {
     q("rn").innerHTML = isNaN(rm) ? "" : P.roomNow + " <b>" + rm.toFixed(1) + " °C</b>";
     const mk = q("rmk");
     if (!isNaN(rm)) { mk.style.display = ""; mk.style.bottom = Math.max(0, Math.min(100, ((rm - lo) / (hi - lo)) * 100)) + "%"; mk.textContent = "▶ " + rm.toFixed(1) + "°"; } else mk.style.display = "none";
-    sr.querySelectorAll(".chip").forEach((el) => el.classList.toggle("a", Math.abs(parseFloat(el.getAttribute("data-v")) - v) < 0.01));
+    const abx = sr.querySelector("#awb"); if (abx) abx.classList.toggle("a", !!this._popAway); if (abx) abx.textContent = P.away + " " + this._awT().toFixed(1) + "°";
+    sr.querySelectorAll(".chips:not(.awr) .chip").forEach((el) => el.classList.toggle("a", Math.abs(parseFloat(el.getAttribute("data-v")) - v) < 0.01));
     const nx = q("nx");
     if (this._schInfo) { nx.style.display = ""; nx.textContent = "⏱ " + this._schInfo; } else nx.style.display = "none";
     const rooms = this._rooms();
@@ -1081,7 +1160,7 @@ class HestiaFlowCard extends HTMLElement {
         <div class="hd"><b>${lfcEsc(title)}</b><span class="x" id="x">✕</span></div>
         ${inner}
         <div class="act"><div class="bn cn" id="cn">${P.cancel}</div><div class="bn ok" id="ok">${P.apply}</div></div>
-      </div></div>`, c.accent);
+      </div></div>`, this._popAcc());
     const ov = sr.querySelector(".ov"); ov.scrollTop = keep;
     sr.querySelector("#x").addEventListener("click", () => this._popClose());
     sr.querySelector("#cn").addEventListener("click", () => this._popClose());
@@ -1282,8 +1361,10 @@ class HestiaFlowCard extends HTMLElement {
     const GL = c.theme === "glass";
     const PT = LFC_PT[lang] || LFC_PT.en;
     const roomsL = this._rooms();
+    const alerts = c.show_alerts === false ? [] : this._alerts(PT, L, oil);
+    const awayI = this._awayInfo(), awayOn = awayI.exists && awayI.on;
     this._heating = heating;
-    const sig = JSON.stringify([GL, roomsL, this._chRange, this._chAt, warnStart, warnMin, oil, this._schVals(), new Date().getMinutes(), cmp, wx ? wx.key + (wx.night ? "n" : "d") : "", ufBlocked, this._st(c.triodos_entity), this._st(c.triodos_uf_entity), selRad, selUf, lang, tTarget, circ, sp, room, c, heating, r6, r7, turbo, radFlow, ufFlow, boilFlow, burning, tOut, tSup, tRet, tBoi]);
+    const sig = JSON.stringify([GL, roomsL, this._chRange, this._chAt, warnStart, warnMin, oil, this._schVals(), new Date().getMinutes(), cmp, wx ? wx.key + (wx.night ? "n" : "d") : "", ufBlocked, this._st(c.triodos_entity), this._st(c.triodos_uf_entity), selRad, selUf, lang, tTarget, circ, sp, room, c, heating, r6, r7, turbo, radFlow, ufFlow, boilFlow, burning, tOut, tSup, tRet, tBoi, alerts, awayOn]);
     if (sig === this._sig) return;
     this._sig = sig;
 
@@ -1487,19 +1568,20 @@ class HestiaFlowCard extends HTMLElement {
     // ---------- θερμοστάτης (ρύθμιση θερμοκρασίας) ----------
     const thermoC = c.climate_entity
       ? `
+      <g id="tmbox" style="cursor:pointer">
       <rect x="700" y="20" width="260" height="118" rx="20" fill="url(#gMetal)" stroke="#0b0d10" stroke-width="3"/>
       <rect x="710" y="30" width="240" height="98" rx="14" fill="#14171b" stroke="#ffffff14"/>
-      <text x="830" y="52" text-anchor="middle" class="ttl">${L.thermostat}</text>
-      <g id="tm" style="cursor:pointer"><circle cx="744" cy="88" r="21" fill="#23282e" stroke="#4a5059" stroke-width="2"/><rect x="735" y="86" width="18" height="4" rx="2" fill="#e6edf3"/></g>
-      <g id="tp" style="cursor:pointer"><circle cx="918" cy="88" r="21" fill="#23282e" stroke="#4a5059" stroke-width="2"/><rect x="909" y="86" width="18" height="4" rx="2" fill="#e6edf3"/><rect x="916" y="79" width="4" height="18" rx="2" fill="#e6edf3"/></g>
-      <text x="830" y="98" text-anchor="middle" class="big" style="font-size:34px">${t(sp)}<tspan class="pu">°</tspan></text>
-      <text x="830" y="121" text-anchor="middle" class="sub">${L.room}: ${t(room)} °C</text>`
+      <text x="830" y="52" text-anchor="middle" class="ttl">${L.thermostat}${awayOn ? " · " + PT.awayB : ""}</text>
+      <text x="830" y="92" text-anchor="middle" class="big" style="font-size:40px">${t(sp)}<tspan class="pu">°</tspan></text>
+      <text x="830" y="109" text-anchor="middle" class="sub">${L.room}: ${t(room)} °C</text>
+      <text x="830" y="123" text-anchor="middle" style="fill:#7a8591;font:600 10px sans-serif;letter-spacing:1.2px">${heating ? "🔥 " : ""}${PT.tap}</text>
+      </g>`
       : "";
     const thermoG = c.climate_entity
       ? `
       <g id="tmbox" style="cursor:pointer">
         <rect x="700" y="20" width="260" height="118" rx="20" fill="rgba(255,255,255,.09)" stroke="#ff9d42" stroke-width="2.5" class="tmglow"/>
-        <text x="830" y="46" text-anchor="middle" class="ttl">${L.thermostat}</text>
+        <text x="830" y="46" text-anchor="middle" class="ttl">${L.thermostat}${awayOn ? " · " + PT.awayB : ""}</text>
         <text x="830" y="92" text-anchor="middle" class="big" style="font-size:46px;fill:#ffcf9f">${t(sp)}<tspan class="pu">°</tspan></text>
         <text x="830" y="112" text-anchor="middle" class="sub">${L.room}: ${t(room)} °C</text>
         <text x="830" y="130" text-anchor="middle" style="fill:#ff9d42;font:600 11px sans-serif;letter-spacing:1.2px">${heating ? "🔥 " : ""}${PT.tap}</text>
@@ -1533,7 +1615,13 @@ class HestiaFlowCard extends HTMLElement {
         <text x="500" y="179" text-anchor="middle" style="fill:#ff7a7a;font:700 18px sans-serif;letter-spacing:.5px">⚠ ${L.warnTitle}</text>
         <text x="500" y="199" text-anchor="middle" style="fill:#e6a0a0;font:500 13px sans-serif">${L.warnSub.replace("{min}", String(warnMin)).replace("{now}", t(tSup)).replace("{limit}", String(onT))}</text>
       </g>` : "";
-    const neon = warnStart || c.show_neon_text === false || !neonTxt.trim() ? "" : `
+    const altSvg = !warnStart && alerts.length ? `
+      <g>
+        <rect x="250" y="156" width="500" height="52" rx="14" fill="#2a1e0a" stroke="#ffb347" stroke-width="2.5"/>
+        <text x="500" y="179" text-anchor="middle" style="fill:#ffc56b;font:700 17px sans-serif;letter-spacing:.3px">⚠ ${lfcEsc(alerts[0].length > 52 ? alerts[0].slice(0, 51) + "…" : alerts[0])}</text>
+        <text x="500" y="199" text-anchor="middle" style="fill:#d9b88a;font:500 13px sans-serif">${alerts.length > 1 ? lfcEsc(alerts.slice(1).join(" · ").slice(0, 70)) + (alerts.slice(1).join(" · ").length > 70 ? "…" : "") : ""}</text>
+      </g>` : "";
+    const neon = warnStart || alerts.length || c.show_neon_text === false || !neonTxt.trim() ? "" : `
       <g class="neon">
         <text x="500" y="${wx ? 198 : 92}" text-anchor="middle" class="neon-t" filter="url(#fNeon)">${neonTxt}</text>
         <text x="500" y="${wx ? 198 : 92}" text-anchor="middle" class="neon-t core">${neonTxt}</text>
@@ -1596,7 +1684,7 @@ class HestiaFlowCard extends HTMLElement {
       }
       compSvg = `
       <rect x="40" y="${yc}" width="920" height="${CH - 20}" rx="18" fill="#0e1114" stroke="#3a4048" stroke-width="2"/>
-      <text x="500" y="${yc + 46}" text-anchor="middle" class="ctitle${GL ? " tpop" : ""}" data-p="comp" ${GL ? 'style="cursor:pointer"' : ""}>${T.comp} · ${cmp.uf ? T.cu : T.cr}${GL ? '<tspan style="font-size:26px;opacity:.55"> ✎</tspan>' : ""}</text>
+      <text x="500" y="${yc + 46}" text-anchor="middle" class="ctitle tpop" data-p="comp" style="cursor:pointer">${T.comp} · ${cmp.uf ? T.cu : T.cr}<tspan style="font-size:26px;opacity:.55"> ✎</tspan></text>
       <line x1="${cx0}" y1="${cy1}" x2="${cx1}" y2="${cy1}" stroke="#3a4048" stroke-width="2"/><line x1="${cx0}" y1="${cy0 - 6}" x2="${cx0}" y2="${cy1}" stroke="#3a4048" stroke-width="2"/>
       <line x1="${X(cmp.cut).toFixed(1)}" y1="${cy0 - 6}" x2="${X(cmp.cut).toFixed(1)}" y2="${cy1}" stroke="#4a5059" stroke-width="2" stroke-dasharray="6 6"/>
       <polyline points="${pts.join(" ")}" fill="none" stroke="#ff7a45" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>${dot}
@@ -1612,17 +1700,25 @@ class HestiaFlowCard extends HTMLElement {
       const O = L.oil, S = this._hass.states;
       const py = yc + CH;                       // κορυφή του πάνελ
       const money = (v) => (v === null ? "--" : v.toFixed(2) + " €");
+      const lowL = parseFloat(c.oil_low_liters), lowLim = isNaN(lowL) ? 100 : lowL;
+      let dLeft = null;
+      if (oil.stock !== null && oil.stock > 0 && oil.month > 0 && oil.avg > 0) {
+        const nw = new Date(), el = nw.getDate() - 1 + nw.getHours() / 24 + nw.getMinutes() / 1440;
+        const perDay = oil.month / oil.avg / Math.max(el, 1);
+        if (perDay > 0.5) dLeft = Math.round(oil.stock / perDay);
+      }
+      const stockBad = oil.stock !== null && lowLim > 0 && oil.stock > 0 && oil.stock < lowLim;
       const boxes = [
         { l: O.today, v: money(oil.today) },
         { l: O.month, v: money(oil.month) },
         { l: O.avg, v: oil.avg === null ? "--" : oil.avg.toFixed(2) + " €/L" },
-      ].concat(oil.litres ? [{ l: O.stock, v: oil.stock === null ? "--" : oil.stock.toFixed(1) + " L" }] : []);
+      ].concat(oil.litres ? [{ l: O.stock + (dLeft !== null ? " · " + dLeft + " " + PT.dAbbr : ""), v: oil.stock === null ? "--" : oil.stock.toFixed(1) + " L", bad: stockBad }] : []);
       const bw2 = (880 - 20 * (boxes.length - 1)) / boxes.length;
       const boxSvg = boxes.map((b, i) => {
         const x = 60 + i * (bw2 + 20);
-        return `<rect x="${x}" y="${py + 70}" width="${bw2}" height="${78 + oilEx * 0.3}" rx="12" fill="#14181d" stroke="#2c323a" stroke-width="2"/>
+        return `<rect x="${x}" y="${py + 70}" width="${bw2}" height="${78 + oilEx * 0.3}" rx="12" fill="${b.bad ? "#2a0e0e" : "#14181d"}" stroke="${b.bad ? "#ff4d4d" : "#2c323a"}" stroke-width="2"/>
           <text x="${x + bw2 / 2}" y="${py + 96 + oilEx * 0.1}" text-anchor="middle" class="sub">${b.l}</text>
-          <text x="${x + bw2 / 2}" y="${py + 133 + oilEx * 0.25}" text-anchor="middle" style="fill:#ffb347;font:700 28px 'Courier New',monospace">${b.v}</text>`;
+          <text x="${x + bw2 / 2}" y="${py + 133 + oilEx * 0.25}" text-anchor="middle" style="fill:${b.bad ? "#ff7a7a" : "#ffb347"};font:700 28px 'Courier New',monospace">${b.v}</text>`;
       }).join("");
       const stepper = (id, ry, val, unitTxt, dec, bxL, bxR, vx) => {
         const ok = !!S[id];
@@ -1642,12 +1738,12 @@ class HestiaFlowCard extends HTMLElement {
       <text x="510" y="${py + 228 + oilEx * 0.6}" class="label" style="font-size:15px;fill:#9aa4af">${O.buyP}</text>
       ${stepper(oil.ids.buyP, py + 223 + oilEx * 0.6, oil.buyP, " €", 2, 780, 920, 850)}
       <g class="oilbuy" style="cursor:pointer;opacity:${S[oil.ids.script] ? 1 : 0.35}">
-        <rect x="510" y="${py + 246 + oilEx * 0.6}" width="290" height="34" rx="10" fill="#13281d" stroke="#38d27a" stroke-width="2.5"/>
-        <text x="655" y="${py + 269 + oilEx * 0.6}" text-anchor="middle" style="fill:#7dffb0;font:700 15px sans-serif;letter-spacing:.8px">${O.btn}</text>
+        <rect x="510" y="${py + 246 + oilEx * 0.6}" width="430" height="34" rx="10" fill="#13281d" stroke="#38d27a" stroke-width="2.5"/>
+        <text x="725" y="${py + 269 + oilEx * 0.6}" text-anchor="middle" style="fill:#7dffb0;font:700 15px sans-serif;letter-spacing:.8px">${O.btn}</text>
       </g>
       <g class="oilreset" style="cursor:pointer">
-        <rect x="810" y="${py + 246 + oilEx * 0.6}" width="130" height="34" rx="10" fill="#2a0e0e" stroke="#ff4d3a" stroke-width="2.5"/>
-        <text x="875" y="${py + 269 + oilEx * 0.6}" text-anchor="middle" style="fill:#ff8a7a;font:700 13px sans-serif;letter-spacing:.6px">${PT.reset}</text>
+        <rect x="60" y="${py + 246 + oilEx * 0.6}" width="410" height="34" rx="10" fill="#2a0e0e" stroke="#ff4d3a" stroke-width="2.5"/>
+        <text x="265" y="${py + 269 + oilEx * 0.6}" text-anchor="middle" style="fill:#ff8a7a;font:700 15px sans-serif;letter-spacing:.6px">${PT.reset}</text>
       </g>`;
     }
 
@@ -1663,6 +1759,7 @@ class HestiaFlowCard extends HTMLElement {
     const sch = this._schVals();
     let schSvg = "", SH = 0;
     this._schInfo = null;
+    this._schCur = null;
     if (sch) {
       const G = L.sch;
       const hm = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
@@ -1673,7 +1770,7 @@ class HestiaFlowCard extends HTMLElement {
       };
       const pill = (x, y, w, txt, on, cls, attr) => `<g class="${cls}" ${attr} style="cursor:pointer"><rect x="${x}" y="${y}" width="${w}" height="38" rx="12" fill="${on ? "#13281d" : "#14181d"}" stroke="${on ? "#38d27a" : "#3a4048"}" stroke-width="${on ? 2.5 : 2}"/><text x="${x + w / 2}" y="${y + 25}" text-anchor="middle" style="fill:${on ? "#7dffb0" : "#aab4be"};font:700 14px sans-serif;letter-spacing:.6px">${txt}</text></g>`;
       let y = 92;
-      let head = `<text x="500" y="46" text-anchor="middle" class="ctitle${GL ? " tpop" : ""}" data-p="sch" ${GL ? 'style="cursor:pointer"' : ""}>${G.title}${GL ? '<tspan style="font-size:26px;opacity:.55"> ✎</tspan>' : ""}</text>`;
+      let head = `<text x="500" y="46" text-anchor="middle" class="ctitle tpop" data-p="sch" style="cursor:pointer">${G.title}<tspan style="font-size:26px;opacity:.55"> ✎</tspan></text>`;
       head += pill(60, y - 19, 150, sch.on ? G.on : G.off, sch.on, "sch-on", "");
       head += pill(230, y - 19, 150, G.m7, sch.mode === "7", "sch-mode", 'data-o="7"');
       head += pill(392, y - 19, 130, G.m52, sch.mode === "5+2", "sch-mode", 'data-o="5+2"');
@@ -1703,6 +1800,7 @@ class HestiaFlowCard extends HTMLElement {
       nxt = prog.find((sl) => sl.t > nm) || tprog[0] || prog[0];                                           // after the last zone: the first zone of TOMORROW
       const info = cur && nxt ? `${G.now}: ${cur.p.toFixed(1)} °C (${G.from} ${hm(cur.t)})  ·  ${G.next}: ${hm(nxt.t)} → ${nxt.p.toFixed(1)} °C` : "";
       this._schInfo = info || null;
+      this._schCur = sch.on && cur ? cur.p : null;
       const yEnd = y0 + half * 48 + 14;
       SH = yEnd + 64;
       schSvg = `
@@ -1941,7 +2039,7 @@ class HestiaFlowCard extends HTMLElement {
               ${wxSvg}
               ${thermo}
               ${neon}
-              ${warnSvg}
+              ${warnSvg}${altSvg}
               ${pipes}
               ${boilerSvg}
               ${circSvg}
@@ -1998,6 +2096,8 @@ class HestiaFlowCard extends HTMLElement {
     if (tpB) tpB.addEventListener("click", () => step(0.5));
     const tmBox = this.shadowRoot.getElementById("tmbox");
     if (tmBox) tmBox.addEventListener("click", () => this._popOpen());
+    const tmNum = this.shadowRoot.getElementById("tmnum");
+    if (tmNum) tmNum.addEventListener("click", () => this._popOpen());
 
     // διάγραμμα: ένδειξη τιμών με ποντίκι / δάχτυλο
     const ov = this.shadowRoot.querySelector(".chov");
@@ -2117,4 +2217,4 @@ if (!window.customCards.some((x) => x.type === "hestia-flow-card")) window.custo
   description: "Heating boiler, hot-water tank, radiators, underfloor, 3-way valves and Turbo - el / en / de",
   preview: false,
 });
-console.info("%c HESTIA-FLOW-CARD %c v1.0.1 · by Mouxritsa and Claude ", "background:#ff3fd8;color:#000;font-weight:700", "background:#222;color:#fff");
+console.info("%c HESTIA-FLOW-CARD %c v1.1.0 · by Mouxritsa and Claude ", "background:#ff3fd8;color:#000;font-weight:700", "background:#222;color:#fff");

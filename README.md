@@ -1,17 +1,14 @@
-# Hestia Flow Card
-
 <h1>
   <img src="examples/Hestia Flow card 512.png" width="48" height="48" align="absmiddle" alt="Hestia Flow Card Logo">
   Hestia Flow Card
 </h1>
 
-
-**Version v1.0.1** · A full-screen, animated flow card for a **heating boiler** in Home Assistant.
+**Version v1.1.0** · A full-screen, animated flow card for a **heating boiler** in Home Assistant.
 
 🇬🇷 **Ελληνικός οδηγός / Greek guide: [README.el.md](README.el.md)**
 
 <p align="center">
-  <img src="docs/preview-full.png" alt="Hestia Flow Card v1.0.1 on a wide screen: boiler, controls and oil cost on the left; compensation, time schedule and temperature chart on the right" width="100%">
+  <img src="docs/preview-full.png" alt="Hestia Flow Card v1.1.0 on a wide screen: boiler, controls and oil cost on the left; compensation, time schedule and temperature chart on the right" width="100%">
 </p>
 
 <p align="center">
@@ -33,7 +30,7 @@
 </p>
 
 > ### ⚠️ This is my first attempt
-> This is the **first card I have ever made** (it started as version 0.0.1, and this is version 1.0.1).
+> This is the **first card I have ever made** (it started as version 0.0.1, and this is version 1.1.0).
 > It works in my own boiler room, but your installation is different from mine, so something may not work for you.
 > Please open an **Issue** on GitHub and tell me what happened - I will try to fix it in future versions.
 >
@@ -63,7 +60,7 @@
 18. [Big screens, two columns](#big-screens-two-columns)
 19. [Weather](#weather)
 20. [ESP32 controller (optional)](#esp32-controller-optional)
-    (new in v1.0.1: [Glass style, windows and rooms](#glass-style-windows-and-rooms))
+    (new in v1.0.1: [Glass style, windows and rooms](#glass-style-windows-and-rooms); new in v1.1.0: [Alerts and Away](#alerts-and-away-v110))
 21. [Troubleshooting](#troubleshooting)
 22. [Changelog](#changelog)
 23. [Support](#support)
@@ -78,12 +75,13 @@ The card draws your boiler room as a live picture:
 - **The boiler** with a flame, the **supply** (outlet) and **return** (inlet) water temperatures and, optionally, the temperature of the boiler body.
 - The **outdoor temperature** and, in the middle at the top, the **current weather** as a **free animated picture** (sun, clouds, rain, snow, fog, wind, thunderstorm, moon at night). The weather is found **automatically for your location** - see [Weather](#weather).
 - A **compensation panel**: the heating curve drawn live, with **+ / -** buttons to change it from the card, and a **return margin** (0-10 °C) that tells you in degrees when the boiler switches off (for example `62 - 8 = 54 °C`) - see [Compensation panel](#compensation-panel).
+- **New in v1.1.0:** a **low-oil alert** (the tank box turns red, an orange banner with the litres left); an **alert for a silent sensor** (an orange banner says which one stopped sending data); an **AWAY** button inside the thermostat window with your own away temperature; the **windows** (thermostat, compensation, schedule) **also in the classic style**; the oil panel is named **"Oil · cost (estimate)"** and the RESET button moved to the left; the editor has a **5th group "Rooms"** with all 8 rooms. Details: [Alerts and Away](#alerts-and-away-v110).
 - **New in v1.0.1:** a **glass style** in dark orange (`theme: glass`) with **6 colour tones** (`accent`); a **thermostat window** (tap the thermostat box: vertical thermometer, 0.5° steps, three quick buttons, APPLY); **windows for the compensation and the schedule** (tap the title, change the values with big buttons, they are applied only with APPLY); up to **8 room tiles** (temperature, humidity, sensor battery); a **tooltip on the chart**; a **RESET** button for the oil data. Details: [Glass style, windows and rooms](#glass-style-windows-and-rooms).
 - **New in v1.0.0:** the **ΔT badge** (supply minus return) and a **start-up warning** when the boiler burns but the water does not heat up; an **oil cost panel** (cost today / this month, average price, litres left in the tank); a **time schedule** (hour → room temperature, up to 8 zones, "7 days" or "5 + 2"); a **temperature chart** (6 h / 24 h / 7 days). On a wide screen the card uses **two columns** and fits the window height.
 - The **pipes** with moving water: red when hot water goes out, blue when it comes back.
 - The **circulator pump**, which is drawn spinning only when the supply water is hot enough.
 - Optional: **radiators**, a **hot-water tank**, **underfloor heating**, and one or two **3-way valves** (real or virtual).
-- Two **+ / -** buttons for your **room thermostat** (steps of 0.5 °C).
+- Your **room thermostat**: tap its box and a window opens (vertical thermometer, steps of 0.5 °C, quick buttons, **APPLY**).
 - Buttons to choose where the hot water goes: **radiators** or **underfloor heating**. While **Turbo** is on, the **BOILER** button shows the valve open and the radiators show it closed; when Turbo ends the valve goes back.
 - A **Turbo** button (with an "are you sure?" question) for heating the hot-water tank.
 - Your own name in **neon letters** (you can type any text, or switch it off completely).
@@ -145,7 +143,7 @@ You need these in Home Assistant. Entities marked **Optional** can be left out i
 | Supply (outlet) temperature sensor of the boiler | the red pipe, circulator, safety | **Yes** |
 | Return (inlet) temperature sensor of the boiler | the blue pipe, and the "warm water came back" rule | **Yes** (strongly recommended) |
 | Outdoor temperature sensor | outdoor panel and compensation | **Yes** |
-| A room thermostat (`climate` entity) | + / - buttons, and the heating-demand sensor of the examples is made from it | **Yes** (the example demand sensor needs it) |
+| A room thermostat (`climate` entity) | thermostat window, and the heating-demand sensor of the examples is made from it | **Yes** (the example demand sensor needs it) |
 | A heating-demand `binary_sensor` | tells the card the house wants heat | Optional: without it the card works the demand out from your room thermostat (an example sensor is in `examples/1-configuration.yaml`) |
 | A switch (relay) that lets the boiler burn ("relay 6") | shows if the boiler is allowed to burn | Optional |
 | A switch (relay) for Turbo ("relay 7") and an `input_boolean` for the Turbo button | Turbo | Optional |
@@ -213,6 +211,7 @@ The card needs a few helper entities and automations to work well. They are expl
 | `configuration.yaml` + a script + 3 automations | the **oil cost** panel (v1.0.0) | [`examples/6-oil-cost.yaml`](examples/6-oil-cost.yaml) |
 | `configuration.yaml` + 1 automation | the **time schedule** panel (v1.0.0) | [`examples/7-schedule.yaml`](examples/7-schedule.yaml) |
 | 1 automation | the **phone notification** (v1.0.0) | [`examples/8-notification.yaml`](examples/8-notification.yaml) |
+| 2 helpers + 3 automations | **alerts and Away** (v1.1.0) | [`examples/9-alerts-and-away.yaml`](examples/9-alerts-and-away.yaml) |
 
 In these files replace every `YOUR_...` with your own entity. After changing `configuration.yaml` check it first (**Developer tools → YAML → Check configuration**), then reload the helpers (**Developer tools → YAML → Input number** and so on) or do a full restart of Home Assistant (**Settings → System →** power icon at the top right **→ Restart Home Assistant**).
 
@@ -235,7 +234,7 @@ All entities are chosen from lists in the visual editor. In YAML the names are:
 | `supply_temp` | `sensor` | - | Boiler **supply / outlet** water temperature (the hot water leaving the boiler) |
 | `return_temp` | `sensor` | - | Boiler **return / inlet** water temperature (the water coming back) |
 | `boiler_temp` | `sensor` | - | Optional: temperature of the boiler body |
-| `climate_entity` | `climate` | - | Your room thermostat. Gives the **+ / -** buttons (0.5 °C steps) and shows the room and set temperature |
+| `climate_entity` | `climate` | - | Your room thermostat. Gives the thermostat window (0.5 °C steps) and shows the room and set temperature |
 | `demand_entity` | `binary_sensor` | - | **ON** when the room thermostat is calling for heat. The animation that shows **heating** to the radiators / underfloor runs only when this is ON (with hot water and no demand the card shows *CIRCULATING*, see "How the card behaves") |
 | `target_temp` | `sensor` | - | Optional: the water temperature your compensation asks from the boiler (°C). Shown in the "heating request" box. `0` means no request |
 | `relay6` | `switch` | - | The switch that lets the boiler burn (wired in series with the thermostat). The card shows it as active / inactive |
@@ -267,7 +266,7 @@ All entities are chosen from lists in the visual editor. In YAML the names are:
 
 ## Glass style, windows and rooms
 
-New in v1.0.1. The classic look is still the default; everything below is **optional**.
+New in v1.0.1 (the windows also work in the classic style since v1.1.0). The classic look is still the default; everything below is **optional**.
 
 ![Glass style, dark orange](docs/preview-glass.png)
 
@@ -295,7 +294,7 @@ room2_name: Bedroom
 room2_temp: sensor.bedroom_temperature
 ```
 
-- **Thermostat window.** Tap the thermostat box (there are no + / - on it any more in the glass style). Move the thermometer or press − / + (0.5 °C steps), or one of the three quick buttons, and press **APPLY**. **CANCEL** changes nothing. It also shows the schedule line and the rooms.
+- **Thermostat window.** Tap the thermostat box (no + / - on it, in both styles). Move the thermometer or press − / + (0.5 °C steps), or one of the three quick buttons, and press **APPLY**. **CANCEL** changes nothing. It also shows the schedule line and the rooms.
 - **Compensation and schedule windows.** Tap the **title** (it has a small ✎). The + / - buttons on the card stay as they were, for the PC. In the window the buttons are big, good for a phone or a tablet. The compensation window draws the curve live with your new values. Nothing is sent to Home Assistant until you press **APPLY**; the changed values are shown in yellow.
 - **Rooms.** Between the two columns on a wide screen, under the drawing on a phone. They are **only an indication**: they do not change the heating. Colours: below 19.5 °C blue, up to 22.5 °C orange, above red.
 - **Chart tooltip.** Hover with the mouse or touch the chart: it shows the time and the values (target, supply, indoor, outdoor).
@@ -306,6 +305,24 @@ room2_temp: sensor.bedroom_temperature
 ![Compensation window](docs/preview-popup-compensation.png)
 ![Schedule window](docs/preview-popup-schedule.png)
 
+## Alerts and Away (v1.1.0)
+
+<p align="center"><img src="docs/preview-alerts.png" alt="Low-oil alert: red tank box and an orange banner" width="46%"> <img src="docs/preview-popup-away.png" alt="Thermostat window with the AWAY button" width="46%"></p>
+
+All of this is **optional** and works in the classic and in the glass style, in all 6 colours.
+
+| Option | Default | What it does |
+|---|---|---|
+| `oil_low_liters` | `100` | Below this number of litres the tank box is red, an orange banner shows the litres left (the tank label also shows the estimated days, "≈ N d"). `0` = off. A tank with 0 litres means "not set": no alert. Needs the oil panel ([`6-oil-cost.yaml`](examples/6-oil-cost.yaml)). |
+| `stale_minutes` | `120` | If the outdoor, supply, return, boiler or room sensors send nothing for this many minutes, or are unavailable, an orange banner (under the weather) names them. `0` = off. (The room thermostat itself is not checked for silence.) |
+| `show_alerts` | `true` | `false` = never show the banners |
+| `away_entity` | `input_boolean.hestia_away` | The helper that means "I am away" |
+| `away_temp_entity` | `input_number.hestia_away_temp` | The helper with the away temperature (5-20 °C, steps of 0.5) |
+
+- **AWAY.** In the thermostat window there is a chip "AWAY 15.0°" with − / +. Choose the temperature, press **APPLY**: the card switches the away helper ON and sets that temperature on the thermostat. The title shows "· AWAY". Press it again and APPLY: the card goes back to the temperature of the schedule zone that is valid now, or to the temperature you had before. Moving the set temperature in the window cancels "away". While you are away the time schedule does not change the thermostat. There is no date: it is a simple button.
+- **Phone messages.** The card shows the banners only while it is open in a browser. For a message on your phone use the ready automations in [`examples/9-alerts-and-away.yaml`](examples/9-alerts-and-away.yaml). That file also has the two new helpers and the updated schedule automation (see [`7-schedule.yaml`](examples/7-schedule.yaml), part C).
+- **Self-check.** If an entity you wrote in the card does not exist, is unavailable or is silent, the banner tells you which one, so you find a typo quickly.
+
 ## How the card behaves
 
 - **Water flow animation.** Hot water is drawn going to the radiators or the underfloor when the circulator is running (supply 40 °C or more): with heat demand, and also **without demand** while the boiler still holds hot water. The water goes to the hot-water tank when Turbo is on.
@@ -315,7 +332,7 @@ room2_temp: sensor.bedroom_temperature
 - **Underfloor safety limit.** If the supply water is above `underfloor_max_temp` (40 °C by default), the underfloor button cannot be selected. Pressing it shows a message: *"Water is above the limit ... it cannot go to the underfloor heating"*. If the underfloor is open and the water goes above the limit, the picture goes back to the radiators (when you have radiators). **This is only the picture:** `underfloor_entity` stays ON, so your own automation must turn it OFF if you want the real circuit (and the underfloor curve of the target sensor) to follow.
 - **3-way valve 1** points to the radiators or to the hot-water tank following the water flow. **3-way valve 2** is open when water goes to the underfloor. With `triodos_entity` / `triodos_uf_entity` they follow your real sensor instead.
 - **Turbo button.** It toggles `turbo_entity`. Your automation (see `examples/2-automations.yaml`) then switches relay 7 and also protects you with the limits.
-- **Thermostat buttons.** They change the set temperature of `climate_entity` in 0.5 °C steps within the limits of that thermostat.
+- **Thermostat window.** Tap the thermostat box (both styles, there are no + / - on it). It changes the set temperature of `climate_entity` in 0.5 °C steps within the limits of that thermostat, and only after APPLY.
 
 ## Compensation panel
 
@@ -471,6 +488,16 @@ If you still have a problem, open an **Issue** and write: what you see, your Hom
 
 ## Changelog
 
+- **v1.1.0** (complete list)
+  - **Low-oil alert:** the tank box turns red, an orange banner shows the litres left (the tank label also shows the estimated days) (`oil_low_liters`, default 100, `0` = off).
+  - **Silent-sensor alert:** an orange banner under the weather names every sensor that is unavailable or sends nothing for `stale_minutes` (default 120, `0` = off). `show_alerts: false` hides all banners.
+  - **AWAY button** in the thermostat window (`away_entity`, `away_temp_entity`): choose the away temperature with − / + (steps of 0.5), press APPLY. Coming back restores the schedule temperature (or the one you had before). The time schedule pauses while you are away.
+  - **Windows in the classic style too:** the thermostat, compensation and schedule windows open in both styles. The thermostat box has no + / - any more, in either style: tap it.
+  - **Oil panel:** the title is now "Oil · cost (estimate)"; the red RESET button is on the left, on the same row as LOG PURCHASE.
+  - **Editor:** a new 5th group "Rooms" with all 8 rooms, and fields for the new options.
+  - **Self-check messages** in the banner for a missing, unavailable or silent entity.
+  - **Examples:** new [`9-alerts-and-away.yaml`](examples/9-alerts-and-away.yaml); the schedule automation in [`7-schedule.yaml`](examples/7-schedule.yaml) pauses while you are away.
+  - **Works with** any boiler that has a simple 2-wire thermostat contact. Tested only on an oil boiler.
 - **v1.0.1** (complete list)
   - **New look, optional:** glass style in dark orange (`theme: glass`, the classic look stays the default) with **6 colour tones** (`accent`: orange, cyan, purple, gold, green, pink). Colours that mean something (flame, radiators, blue = cold, red = hot, green = ok) do not change with the tone.
   - **Thermostat window** (tap the thermostat box): vertical thermometer, big target number, − / + in 0.5° steps, 3 quick buttons (`preset_night` 18, `preset_comfort` 21, `preset_warm` 22), the schedule line and the rooms inside, **APPLY** / **CANCEL**. The value is sent only with APPLY. No + / - on the box any more in the glass style.

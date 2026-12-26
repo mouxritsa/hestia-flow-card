@@ -1,5 +1,5 @@
 # ======================================================================
-#  Hestia Flow Card - TIME SCHEDULE panel  (v1.0.0)
+#  Hestia Flow Card - TIME SCHEDULE panel  (v1.0.0, automation updated in v1.1.0)
 #  Made by Mouxritsa together with Claude
 # ======================================================================
 #  WHAT IT DOES
@@ -420,26 +420,39 @@ input_number:
 #    TIP: do not name a variable  n  or  y  or  no  or  on - YAML reads them as true/false.
 # ----------------------------------------------------------------------
 # alias: "Hestia: time schedule"
-# description: "Sets the room thermostat when a zone starts."
+# description: "Sets the room thermostat when a zone starts. Does nothing while you are away (v1.1.0)."
 # mode: single
 # triggers:
 #   - trigger: time_pattern
 #     minutes: "/1"
+#   - trigger: state            # v1.1.0: when you come back from "away", set the zone that is valid now
+#     entity_id: input_boolean.hestia_away
+#     from: "on"
+#     to: "off"
+#     id: back
 # conditions:
 #   - condition: state
 #     entity_id: input_boolean.hestia_sch_on
 #     state: "on"
+#   - condition: state          # v1.1.0: needs the helper of 9-alerts-and-away.yaml (part A)
+#     entity_id: input_boolean.hestia_away
+#     state: "off"
 # actions:
 #   - variables:
 #       mode: "{{ states('input_select.hestia_sch_mode') }}"
 #       k: "{{ 'd7' if mode != '5+2' else ('ss' if now().weekday() >= 5 else 'mf') }}"
 #       cnt: "{{ states('input_number.hestia_sch_n_' ~ k) | float(1) | int }}"
 #       nowm: "{{ now().hour * 60 + now().minute }}"
+#       back: "{{ trigger.id == 'back' }}"
 #       temp: >
-#         {% set ns = namespace(t=0) %}
+#         {% set ns = namespace(t=0, best=-1) %}
 #         {% for i in range(1, cnt + 1) %}
-#           {% if (states('input_number.hestia_sch_' ~ k ~ '_' ~ i ~ '_time') | float(-1) | int) == nowm %}
-#             {% set ns.t = states('input_number.hestia_sch_' ~ k ~ '_' ~ i ~ '_temp') | float(0) %}
+#           {% set tm = states('input_number.hestia_sch_' ~ k ~ '_' ~ i ~ '_time') | float(-1) | int %}
+#           {% set tp = states('input_number.hestia_sch_' ~ k ~ '_' ~ i ~ '_temp') | float(0) %}
+#           {% if back %}
+#             {% if tm >= 0 and tm <= nowm and tm >= ns.best %}{% set ns.best = tm %}{% set ns.t = tp %}{% endif %}
+#           {% elif tm == nowm %}
+#             {% set ns.t = tp %}
 #           {% endif %}
 #         {% endfor %}
 #         {{ ns.t }}
@@ -451,6 +464,7 @@ input_number:
 #     data:
 #       temperature: "{{ temp | float }}"
 #
+# v1.1.0 NOTE: if you do not want the "away" button, delete the second trigger and the second condition.
 # TEST: set a zone 3-4 minutes after the present time with a temperature different from the thermostat,
 # switch the schedule ON on the card, wait. Then open the automation > Traces: the last step must be
 # climate.set_temperature. If it stops earlier, the trace shows where.

@@ -1,0 +1,112 @@
+# ======================================================================
+#  Hestia Flow Card - ALERTS and the "AWAY" button  (v1.1.0)
+#  Made by Mouxritsa together with Claude
+# ======================================================================
+#  WHAT IT DOES
+#  1) AWAY button. Inside the thermostat window there is a chip "AWAY 15.0°" with - and +.
+#     You choose the away temperature, press APPLY, and the card switches the helper
+#     input_boolean.hestia_away ON and sets that temperature on your room thermostat.
+#     When you press it again (OFF) the card returns to the temperature of the schedule zone that
+#     is valid now, or to the temperature you had before. While you are away the time schedule
+#     (7-schedule.yaml) does NOT change the thermostat. No date is needed - it is a simple button.
+#  2) LOW OIL. When the litres in the tank are below  oil_low_liters  (default 100) the card shows
+#     the tank box in red, an orange banner with the litres left. 0 = off.
+#     (It needs the oil panel of 6-oil-cost.yaml. A tank with 0 litres means "not set": no alert.)
+#  3) SILENT SENSOR. If a sensor of the card sends nothing for  stale_minutes  (default 120)
+#     or is unavailable, an orange banner says which one. 0 = off. show_alerts: false = no banners.
+#  The CARD only shows the banners (it runs only in the browser). The phone messages are the
+#  automations of part C.
+#
+#  YAML RULE: a file may contain each top-level key only ONCE. You probably already have
+#  input_boolean: and input_number: - add the items UNDER them.
+#  After changing configuration.yaml: Developer tools > YAML > Check configuration, then reload
+#  the helpers (Input boolean / Input number) - a full restart is not needed.
+#  Do NOT change the names hestia_away / hestia_away_temp (or set away_entity / away_temp_entity
+#  in the card). Replace every YOUR_... with your own entity.
+# ======================================================================
+
+
+# ----------------------------------------------------------------------
+# A) THE TWO HELPERS  ->  configuration.yaml (under your existing keys)
+# ----------------------------------------------------------------------
+# input_boolean:
+#   hestia_away:
+#     name: "Hestia away"
+#     icon: mdi:beach
+#
+# input_number:
+#   hestia_away_temp:
+#     name: "Hestia away temperature"
+#     min: 5
+#     max: 20
+#     step: 0.5
+#     initial: 15
+#     unit_of_measurement: "°C"
+#     icon: mdi:thermometer-low
+
+
+# ----------------------------------------------------------------------
+# B) THE SCHEDULE AUTOMATION (only if you use the time schedule)
+#    Replace your automation with the new one in part C of 7-schedule.yaml
+#    It does nothing while you are away, and when you come back it sets the zone that is valid now.
+# ----------------------------------------------------------------------
+
+
+# ----------------------------------------------------------------------
+# C) PHONE MESSAGES  ->  Settings > Automations & Scenes > Create automation > the three dots >
+#    Edit in YAML > delete what is there and paste ONE automation at a time (without the leading "# ")
+#    notify.notify = all your phones. For one phone: notify.mobile_app_YOUR_PHONE
+# ----------------------------------------------------------------------
+
+# --- C1) Away: also works when you switch the helper from somewhere else ---
+# alias: "Hestia: away"
+# description: "When away is switched on, set the low temperature."
+# mode: single
+# triggers:
+#   - trigger: state
+#     entity_id: input_boolean.hestia_away
+#     to: "on"
+# actions:
+#   - action: climate.set_temperature
+#     target:
+#       entity_id: climate.YOUR_ROOM_THERMOSTAT
+#     data:
+#       temperature: "{{ states('input_number.hestia_away_temp') | float(15) }}"
+
+# --- C2) Low oil ---
+# alias: "Hestia: low oil"
+# description: "Phone message when the tank is below 100 litres (0 means not set)."
+# mode: single
+# triggers:
+#   - trigger: numeric_state
+#     entity_id: input_number.hestia_oil_stock
+#     above: 0
+#     below: 100            # the same number as oil_low_liters in the card
+# actions:
+#   - action: notify.notify
+#     data:
+#       title: "Boiler"
+#       message: "Low oil: about {{ states('input_number.hestia_oil_stock') | float(0) | round(0) }} L. Time to order."
+
+# --- C3) A sensor sends nothing (ONE message, not every few minutes) ---
+# Put your own sensors in the list ids. 7200 = 2 hours (same as stale_minutes: 120).
+# alias: "Hestia: a sensor is silent"
+# description: "Phone message when a sensor is unavailable or sends nothing for 2 hours."
+# mode: single
+# triggers:
+#   - trigger: template
+#     value_template: >
+#       {% set ids = ['sensor.YOUR_OUTDOOR_TEMPERATURE', 'sensor.YOUR_SUPPLY_TEMPERATURE', 'sensor.YOUR_RETURN_TEMPERATURE'] %}
+#       {% set ns = namespace(bad=false) %}
+#       {% for e in ids %}
+#         {% set o = states[e] %}
+#         {% if o is none or o.state in ['unavailable','unknown'] or (now() - o.last_reported).total_seconds() > 7200 %}
+#           {% set ns.bad = true %}
+#         {% endif %}
+#       {% endfor %}
+#       {{ ns.bad }}
+# actions:
+#   - action: notify.notify
+#     data:
+#       title: "Boiler"
+#       message: "A sensor of the boiler room sends nothing. Check the batteries and the connection."
