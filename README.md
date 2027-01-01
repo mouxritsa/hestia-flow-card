@@ -3,12 +3,12 @@
   Hestia Flow Card
 </h1>
 
-**Version v1.1.0** · A full-screen, animated flow card for a **heating boiler** in Home Assistant.
+**Version v1.2.0** · A full-screen, animated flow card for a **heating boiler** in Home Assistant.
 
 🇬🇷 **Ελληνικός οδηγός / Greek guide: [README.el.md](README.el.md)**
 
 <p align="center">
-  <img src="docs/preview-full.png" alt="Hestia Flow Card v1.1.0 on a wide screen: boiler, controls and oil cost on the left; compensation, time schedule and temperature chart on the right" width="100%">
+  <img src="docs/preview-full.png" alt="Hestia Flow Card v1.2.0 on a wide screen: boiler, controls and oil cost on the left; compensation, time schedule and temperature chart on the right" width="100%">
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@
 </p>
 
 > ### ⚠️ This is my first attempt
-> This is the **first card I have ever made** (it started as version 0.0.1, and this is version 1.1.0).
+> This is the **first card I have ever made** (it started as version 0.0.1, and this is version 1.2.0).
 > It works in my own boiler room, but your installation is different from mine, so something may not work for you.
 > Please open an **Issue** on GitHub and tell me what happened - I will try to fix it in future versions.
 >
@@ -60,7 +60,7 @@
 18. [Big screens, two columns](#big-screens-two-columns)
 19. [Weather](#weather)
 20. [ESP32 controller (optional)](#esp32-controller-optional)
-    (new in v1.0.1: [Glass style, windows and rooms](#glass-style-windows-and-rooms); new in v1.1.0: [Alerts and Away](#alerts-and-away-v110))
+    (new in v1.0.1: [Glass style, windows and rooms](#glass-style-windows-and-rooms); new in v1.1.0: [Alerts and Away](#alerts-and-away-v110); new in v1.2.0: [What is new in v1.2.0](#new-in-v120))
 21. [Troubleshooting](#troubleshooting)
 22. [Changelog](#changelog)
 23. [Support](#support)
@@ -76,6 +76,8 @@ The card draws your boiler room as a live picture:
 - The **outdoor temperature** and, in the middle at the top, the **current weather** as a **free animated picture** (sun, clouds, rain, snow, fog, wind, thunderstorm, moon at night). The weather is found **automatically for your location** - see [Weather](#weather).
 - A **compensation panel**: the heating curve drawn live, with **+ / -** buttons to change it from the card, and a **return margin** (0-10 °C) that tells you in degrees when the boiler switches off (for example `62 - 8 = 54 °C`) - see [Compensation panel](#compensation-panel).
 - **New in v1.1.0:** a **low-oil alert** (the tank box turns red, an orange banner with the litres left); an **alert for a silent sensor** (an orange banner says which one stopped sending data); an **AWAY** button inside the thermostat window with your own away temperature; the **windows** (thermostat, compensation, schedule) **also in the classic style**; the oil panel is named **"Oil · cost (estimate)"** and the RESET button moved to the left; the editor has a **5th group "Rooms"** with all 8 rooms. Details: [Alerts and Away](#alerts-and-away-v110).
+- **New in v1.2.0:** a **"Month" window** (burner hours, ignitions, litres, litres per degree-day, cost, flue gas - day by day); a **purchase history** window; a **"Compare" window** (this season against the last one, outdoor temperature against consumption, with the indoor temperature); **extra temperature boxes** (boiler, radiators, underfloor) and a **flue-gas box**, shown only when you set a sensor; an alert when the burner **starts too many times in an hour**; a **"What do you have in your home?"** guide in the editor; and an optional **Christmas theme**. Details: [New in v1.2.0](#new-in-v120).
+- **Also new in v1.2.0:** **days of oil left** with the date it runs out; a **price-per-litre chart**; an alert when the **burner runs non-stop**; **weather effects** (rain, snow, fog, clouds, rare gentle lightning); a **night theme**; and tiles for **radiator valves** (`room1_trv` ...) - see [What is new in v1.2.0](#new-in-v120).
 - **New in v1.0.1:** a **glass style** in dark orange (`theme: glass`) with **6 colour tones** (`accent`); a **thermostat window** (tap the thermostat box: vertical thermometer, 0.5° steps, three quick buttons, APPLY); **windows for the compensation and the schedule** (tap the title, change the values with big buttons, they are applied only with APPLY); up to **8 room tiles** (temperature, humidity, sensor battery); a **tooltip on the chart**; a **RESET** button for the oil data. Details: [Glass style, windows and rooms](#glass-style-windows-and-rooms).
 - **New in v1.0.0:** the **ΔT badge** (supply minus return) and a **start-up warning** when the boiler burns but the water does not heat up; an **oil cost panel** (cost today / this month, average price, litres left in the tank); a **time schedule** (hour → room temperature, up to 8 zones, "7 days" or "5 + 2"); a **temperature chart** (6 h / 24 h / 7 days). On a wide screen the card uses **two columns** and fits the window height.
 - The **pipes** with moving water: red when hot water goes out, blue when it comes back.
@@ -212,6 +214,7 @@ The card needs a few helper entities and automations to work well. They are expl
 | `configuration.yaml` + 1 automation | the **time schedule** panel (v1.0.0) | [`examples/7-schedule.yaml`](examples/7-schedule.yaml) |
 | 1 automation | the **phone notification** (v1.0.0) | [`examples/8-notification.yaml`](examples/8-notification.yaml) |
 | 2 helpers + 3 automations | **alerts and Away** (v1.1.0) | [`examples/9-alerts-and-away.yaml`](examples/9-alerts-and-away.yaml) |
+| `recorder`, 1 helper, 1 sensor + 1 helper made with the mouse | **Month, Purchases and Compare windows** (v1.2.0) | [`examples/10-history-and-compare.yaml`](examples/10-history-and-compare.yaml) |
 
 In these files replace every `YOUR_...` with your own entity. After changing `configuration.yaml` check it first (**Developer tools → YAML → Check configuration**), then reload the helpers (**Developer tools → YAML → Input number** and so on) or do a full restart of Home Assistant (**Settings → System →** power icon at the top right **→ Restart Home Assistant**).
 
@@ -262,6 +265,13 @@ All entities are chosen from lists in the visual editor. In YAML the names are:
 | `chart_room_entity` | `sensor` | - | Optional: the indoor temperature for the chart. Without it the chart takes `current_temperature` of `climate_entity` |
 | `burner_entity` | any entity | - | Optional: a **real** burner sensor (flame, current, flue-gas temperature). Without it the card only knows the **commands**. See [Is the boiler really burning?](#is-the-boiler-really-burning) |
 | `burner_on_above` | number (°C) | `100` | Only when `burner_entity` is a **temperature** sensor: it counts as burning above this value |
+| `oil_days_window` | number | `14` | Days of oil left = litres in the tank / the average use of the last N days. `0` = the old estimate from the month. |
+| `burner_max_hours` | number | `6` | If the burner runs without a stop for this many hours, an orange banner says so. `0` = off. |
+| `weather_effects` | true / false | `false` | Rain, snow, fog, clouds and rare gentle lightning drawn over the card, following the real weather. |
+| `weather_effects_test` | text | `auto` | Preview a weather (rainy, pouring, snowy, fog, cloudy, lightning). Put it back to `auto` afterwards. |
+| `night_dim` | off / auto / on | `off` | The card gets darker in the evening. `auto` = while the sun (`sun.sun`) is below the horizon. |
+| `night_dim_level` | 40 - 95 | `70` | How bright the card stays while dimmed. |
+| `room1_trv` ... `room8_trv` | climate entity | - | A radiator valve for the room. See [Radiator valves](#radiator-valves). |
 | `fit_height` | true / false | `true` | Wide screens: the whole card fits in the height of the window (no scroll bar at the side). `false` = normal height, you scroll |
 
 ## Glass style, windows and rooms
@@ -304,6 +314,79 @@ room2_temp: sensor.bedroom_temperature
 
 ![Compensation window](docs/preview-popup-compensation.png)
 ![Schedule window](docs/preview-popup-schedule.png)
+
+## New in v1.2.0
+
+<p align="center"><img src="docs/preview-boxes.png" alt="The card with the extra temperature boxes (boiler, radiators, flue gas) at the top" width="80%"></p>
+
+*The pictures of the windows below are made with sample data.* Everything here is **optional**, works in the classic and the glass style and in all 6 colours.
+
+| Option | Default | What it does |
+|---|---|---|
+| `box_boiler`, `box_radiators`, `box_floor` | - | An extra temperature box at the top for the boiler, the radiators or the underfloor. **A box appears only if you set its sensor.** |
+| `flue_entity` | - | A flue-gas temperature box (any temperature sensor, for example a K-type thermocouple with a MAX31855 on an ESP32). |
+| `cycles_per_hour` | `5` | If the burner starts more than this many times in the last hour, an orange banner says so (a boiler that starts too often wastes oil and wears out). `0` = off. |
+| `burner_hours_entity` | - | A sensor with the **total burner hours**. With it the "Compare" window keeps the numbers for years. See [`10-history-and-compare.yaml`](examples/10-history-and-compare.yaml). |
+| `degree_day_base` | `18` | The base temperature of the "litres per degree-day". A day with 8 °C outside counts 10 degree-days. |
+| `christmas` | `false` | `true` = a garland with lights, falling snow and a snowy bottom edge, **only from 1 December to 6 January**. It stops by itself on a slow device and when the system asks for less motion. |
+
+**Month window.** The button **📊 Month** is on the chart. Tabs *this month / previous / last year*. Tiles: burner hours, ignitions, litres (estimate), litres per degree-day, cost (estimate), average flue-gas temperature. Below: a bar for every day (litres) with the outdoor temperature as a line, and the flue-gas line. Hover or touch a bar for the exact numbers. If the history is shorter than the month, the card says "data for 12 of 26 days". **Add `recorder: purge_keep_days: 35`** (part A of [`10-history-and-compare.yaml`](examples/10-history-and-compare.yaml)), otherwise Home Assistant keeps only 10 days.
+
+<p align="center"><img src="docs/preview-month.png" alt="The Month window" width="46%"> <img src="docs/preview-buy.png" alt="The purchase history window" width="46%"></p>
+
+**Purchase history.** The button **📜 Purchases** is in the oil panel. It lists date, litres, price per litre and total for each purchase, and the total of the season (from 1 July). It needs the helper `input_text.hestia_oil_history` and the new step in the purchase script (parts B of [`10-history-and-compare.yaml`](examples/10-history-and-compare.yaml) and [`6-oil-cost.yaml`](examples/6-oil-cost.yaml)). It remembers about the last 15 purchases.
+
+**Compare window.** The button **📈 Compare** is on the chart. Top: litres per degree-day, *this season*, *last season (same period)*, the difference in % and the average indoor temperature. Middle: bars per month (orange = this season, blue = last season, green line = indoor temperature). Bottom: one dot for every day (outdoor temperature on the left-right axis, consumption up) with a trend line for each season: **the lower the line, the less the boiler burns for the same weather**. Hover or touch for the numbers of the day.
+
+<p align="center"><img src="docs/preview-compare.png" alt="The Compare window" width="46%"></p>
+
+- Without `burner_hours_entity` the window shows only the last ~35 days (from the history). With it the numbers stay for years. The sensor counts **from the day you create it**, so last season's comparison starts to fill next winter.
+- The litres are an **estimate** (hours × nozzle GPH × 3.785), calculated with the GPH set **now**. If you change the burner or the nozzle, take a picture of the tiles first: the old days will be recalculated with the new GPH.
+- Use a **sensor** for `chart_room_entity` (for example your Zigbee thermometer): a sensor keeps long-term statistics, a thermostat does not.
+
+**Alert for too many starts.** <img src="docs/preview-cycles.png" alt="Orange banner: the burner started 7 times in the last hour" width="40%" align="right"> The card counts the burner starts of the last hour. Above `cycles_per_hour` (default 5) an orange banner says "The burner started N times in the last hour (limit 5)". Usual reasons: the thermostat swings too fast, the boiler is oversized, the minimum on/off times are too short. The message is only on the card; there is no phone message on purpose.
+
+**"What do you have in your home?"** When you open the editor, a window with switches (radiators, hot-water tank, oil tank, underfloor, schedule, chart, compensation, and the sensors you have) shows on the right **what will appear and what will not** and why. Then you pick the names of your sensors below. The old groups are still there, and nothing changes for an existing card.
+
+<p align="center"><img src="docs/preview-wizard.png" alt="The guide in the editor" width="46%"></p>
+
+**Christmas theme.** <img src="docs/preview-christmas.png" alt="The card with the Christmas garland and snow" width="40%" align="right"> `christmas: true`. It is drawn over the card and does not touch the buttons. Outside 1 December - 6 January nothing is drawn, even if the option stays on.
+
+### Days of oil left and the price chart
+
+<p align="center"><img src="docs/preview-oil-days.png" alt="The oil panel with the days left and the date" width="46%"></p>
+
+The oil panel shows **how many days the oil in the tank will last, and the date it runs out**. It is calculated from your use in the last `oil_days_window` days (default 14), so it follows the weather. `oil_days_window: 0` brings back the old estimate from the month.
+
+The purchase history window has a **price-per-litre chart**. A dashed line shows the weighted average price. It needs **at least 2 purchases**.
+
+<p align="center"><img src="docs/preview-price.png" alt="Price per litre chart" width="46%"></p>
+
+### Alert: the burner runs non-stop
+
+<p align="center"><img src="docs/preview-continuous.png" alt="Orange banner: the burner has been running for 6 hours" width="80%"></p>
+
+If the burner runs without a stop for more than `burner_max_hours` hours (default 6), an orange banner says how long. It needs the burner flag sensor from [`10-history-and-compare.yaml`](examples/10-history-and-compare.yaml). The phone version is in [`11-days-and-alerts.yaml`](examples/11-days-and-alerts.yaml). `burner_max_hours: 0` switches it off.
+
+### Weather effects
+
+<p align="center"><img src="docs/preview-weather-rain.png" alt="Heavy rain over the card" width="30%"> <img src="docs/preview-weather-snow.png" alt="Snow over the card" width="30%"> <img src="docs/preview-weather-lightning.png" alt="Lightning over the card" width="30%"></p>
+
+`weather_effects: true`. The card follows the real weather: drops when it rains, flakes when it snows, fog, a light darkening when cloudy, and a rare, gentle lightning in a storm. With sun nothing changes. It is drawn over the card and does not touch the buttons, and it stops by itself on a slow device. To try it, choose a weather in `weather_effects_test`, and put it back to `auto` afterwards. In the visual editor all of this is in group **7 - Appearance and effects** (style, colour, neon, weather, Christmas, night).
+
+### Night theme
+
+<p align="center"><img src="docs/preview-day.png" alt="Daytime" width="46%"> <img src="docs/preview-night.png" alt="The same card at night" width="46%"></p>
+
+`night_dim: auto` makes the card darker after sunset so that it does not dazzle in a dark room. It uses `sun.sun`; if you have no such entity it uses the weather. `on` keeps it always dark (good for testing). `night_dim_level` sets how bright it stays (70 = light, 50 = very dark).
+
+### Radiator valves
+
+Set `room1_trv` ... `room8_trv` to a `climate` entity (a smart radiator valve) and the room tile shows the valve: its temperature, target and, when the device reports it, the battery, the open valve and an open window. The card finds these from the same device by itself. The room temperature and the valve temperature are shown **side by side**, because a valve on a hot radiator reads higher than the room. The valve opening values the device gives are **limits** (minimum / maximum), not the exact opening. The card only shows them; it does not change your heating.
+
+### Green pump and valve arrows
+
+The circulator pump and the 3-way valve arrows stay **green in every style and colour**, so you can always see at a glance that they work.
 
 ## Alerts and Away (v1.1.0)
 
@@ -488,6 +571,25 @@ If you still have a problem, open an **Issue** and write: what you see, your Hom
 
 ## Changelog
 
+- **v1.2.0** (complete list)
+  - **Days of oil left** with the date it runs out (`oil_days_window`, default 14; `0` = old estimate).
+  - **Price-per-litre chart** in the purchase window, with the weighted average (needs 2 purchases).
+  - **Alert when the burner runs non-stop** (`burner_max_hours`, default 6, `0` = off).
+  - **Weather effects** (`weather_effects`): rain, heavy rain, snow, fog, clouds, rare gentle lightning; `weather_effects_test` to preview.
+  - **Night theme** (`night_dim`, `night_dim_level`).
+  - **Radiator valves** `room1_trv` ... `room8_trv` (battery, valve limits and open window found from the same device).
+  - **New editor group 7** "Appearance and effects" (style, colour, neon, weather, Christmas, night).
+  - The circulator pump and the 3-way valve arrows stay green in every style and colour.
+  - New example [`11-days-and-alerts.yaml`](examples/11-days-and-alerts.yaml).
+  - **Month window** (📊 on the chart): burner hours, ignitions, litres, litres per degree-day, cost and flue gas, day by day; tabs this month / previous / last year; values on hover or touch.
+  - **Purchase history window** (📜 in the oil panel) with the total of the season; the purchase script writes into `input_text.hestia_oil_history`.
+  - **Compare window** (📈 on the chart): this season against last season by month, and outdoor temperature against consumption for every day with a trend line; indoor temperature next to it. Optional `burner_hours_entity` keeps the numbers for years.
+  - **Extra temperature boxes** `box_boiler`, `box_radiators`, `box_floor` and a **flue-gas box** `flue_entity`, shown only when set.
+  - **Alert for too many burner starts per hour** (`cycles_per_hour`, default 5, `0` = off).
+  - **Guide "What do you have in your home?"** at the top of the editor (switches on the left, what will / will not appear on the right).
+  - **Optional Christmas theme** (`christmas: true`), only 1 December - 6 January.
+  - New settings `degree_day_base`, `burner_hours_entity`; new example [`10-history-and-compare.yaml`](examples/10-history-and-compare.yaml); the purchase script in [`6-oil-cost.yaml`](examples/6-oil-cost.yaml) writes the history.
+  - Everything works in the classic and the glass style and in all 6 colours. **Works with** any boiler that has a simple 2-wire thermostat contact. Tested only on an oil boiler.
 - **v1.1.0** (complete list)
   - **Low-oil alert:** the tank box turns red, an orange banner shows the litres left (the tank label also shows the estimated days) (`oil_low_liters`, default 100, `0` = off).
   - **Silent-sensor alert:** an orange banner under the weather names every sensor that is unavailable or sends nothing for `stale_minutes` (default 120, `0` = off). `show_alerts: false` hides all banners.

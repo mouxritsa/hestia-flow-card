@@ -1,5 +1,5 @@
 /*
- * Hestia Flow Card  v1.1.0
+ * Hestia Flow Card  v1.2.0
  * A full-screen animated flow card for a heating boiler in Home Assistant.
  *
  * This is my FIRST attempt at a Home Assistant card - please be kind and
@@ -70,6 +70,16 @@
  *  oil_low_liters: 100               # { warn when the tank is below N litres; 0 = off }
  *  away_entity: input_boolean.hestia_away  /  away_temp_entity: input_number.hestia_away_temp   # { "away" button in the thermostat window }
  *  preset_night: 18                  # { glass theme: 3 quick buttons in the thermostat window (default 18 / 21 / 22) }
+ *  cycles_per_hour: 5                # { v1.2.0: warn when the burner starts more than N times in one hour; 0 = off }
+ *  box_boiler / box_radiators / box_floor: sensor.xxx   # { v1.2.0: extra temperature boxes, shown only when set }
+ *  flue_entity: sensor.xxx           # { v1.2.0: flue-gas temperature box (any temperature sensor) }
+ *  burner_hours_entity: sensor.xxx   # { v1.2.0: optional total burner hours sensor (long-term statistics) for the season comparison }
+ *  degree_day_base: 18               # { v1.2.0: base temperature for "litres per degree-day" in the Month window }
+ *  oil_days_window: 14               # { v1.2.0: days used to estimate how long the oil lasts; 0 = old estimate from the month }
+ *  burner_max_hours: 6               # { v1.2.0: warn when the burner runs non-stop for more than N hours; 0 = off }
+ *  night_dim: auto                   # { v1.2.0: off | auto (after sunset) | on (always, to preview) }
+ *  night_dim_level: 70               # { v1.2.0: brightness in percent while dimmed (40-95) }
+ *  room1_trv: climate.xxx            # { v1.2.0: optional radiator valve (any climate entity) for room 1 ... room8_trv }
  *  fit_height: true                  # wide screens: fit the whole card in the window height (no side scrollbar). false = normal height, scroll
  * ======================================================================
  */
@@ -489,9 +499,9 @@ const LFC_PT = {
   de: { away: "🏖 ABWESEND", awayB: "🏖 ABWESEND", dAbbr: "T", lowOil: "Wenig Heizöl: {x} L", sGone: "nicht gefunden: {x}", sUnav: "nicht verfügbar: {x}", sStale: "{x} sendet seit {m} Min. nichts", copy: "Kopieren von", tap: "zum Einstellen tippen", target: "ZIEL", heating: "🔥 Heizt", idle: "Bereit", roomNow: "Raum jetzt", apply: "ÜBERNEHMEN", cancel: "ABBRECHEN", rooms: "RÄUME", night: "🌙 Nacht", comfort: "🏠 Komfort", warm: "☀️ Warm", next: "Nächste", room: "Raum", reset: "ZURÜCKSETZEN", resetAsk: "ALLE Öl-Daten zurücksetzen (heute, Monat, Durchschnittspreis, Liter im Tank)?\n\nDie Düse bleibt. Danach den Kauf neu eintragen.", close: "SCHLIESSEN", day: "ZEIT", tmp: "TEMP", zon: "Zonen", curve: "Kurve mit den neuen Werten", classic: "Klassisch", glass: "Glas (dunkles Orange)" },
 };
 const LFC_ROOM_LBL = {
-  el: { group: "Δωμάτιο", name: "Όνομα", temp: "Θερμοκρασία (sensor)", humidity: "Υγρασία (sensor, προαιρετικό)", battery: "Μπαταρία αισθητήρα (sensor, προαιρετικό)" },
-  en: { group: "Room", name: "Name", temp: "Temperature (sensor)", humidity: "Humidity (sensor, optional)", battery: "Sensor battery (sensor, optional)" },
-  de: { group: "Raum", name: "Name", temp: "Temperatur (Sensor)", humidity: "Feuchte (Sensor, optional)", battery: "Sensor-Batterie (Sensor, optional)" },
+  el: { group: "Δωμάτιο", name: "Όνομα", temp: "Θερμοκρασία (sensor)", humidity: "Υγρασία (sensor, προαιρετικό)", battery: "Μπαταρία αισθητήρα (sensor, προαιρετικό)", trv: "Κεφαλή καλοριφέρ (climate, προαιρετικό)" },
+  en: { group: "Room", name: "Name", temp: "Temperature (sensor)", humidity: "Humidity (sensor, optional)", battery: "Sensor battery (sensor, optional)", trv: "Radiator valve (climate, optional)" },
+  de: { group: "Raum", name: "Name", temp: "Temperatur (Sensor)", humidity: "Feuchte (Sensor, optional)", battery: "Sensor-Batterie (Sensor, optional)", trv: "Heizkörperventil (climate, optional)" },
 };
 const lfcRoomCol = (t) => (t === null ? "#8b949e" : t < 19.5 ? "#38b6ff" : t < 22.5 ? "#ffb347" : "#ff5a3a");
 // Αλλάζει τα χρώματα του κλασικού στυλ σε «γυαλί» σκούρο πορτοκαλί (μόνο ό,τι είναι γραφικά του πλαισίου)
@@ -615,7 +625,242 @@ const LFC_POPCSS = `
         @media (max-width:640px){.ov{padding:6px}.win{padding:16px 12px!important}.zr{flex-wrap:nowrap;gap:4px;padding:6px 6px}.zr .zn{width:14px;font-size:13px}.zr .zg{flex:1 1 0;min-width:0;gap:3px}.zr .pm{width:34px;height:34px;font-size:22px}.zr .fv{font-size:17px;min-width:0;flex:1}.fr .pm{width:40px;height:40px;font-size:24px}.fr .fv{width:96px;min-width:96px;font-size:19px}.fr{gap:6px}.fr .fl{font-size:15px}}
 `;
 
+// ---------- v1.2.0: νέα κείμενα (el / en / de) ----------
+const LFC_V12 = {
+  el: {
+    lab: {
+      cycles_per_hour: "Ειδοποίηση: πάνω από N αναμμένα την ώρα (0 = όχι)",
+      box_boiler: "Κουτί θερμοκρασίας: λέβητας (αισθητήρας)",
+      box_radiators: "Κουτί θερμοκρασίας: σώματα (αισθητήρας)",
+      box_floor: "Κουτί θερμοκρασίας: ενδοδάπεδα (αισθητήρας)",
+      flue_entity: "Κουτί καυσαερίων (αισθητήρας θερμοκρασίας)",
+      burner_hours_entity: "Αισθητήρας ωρών καυστήρα (για τη σύγκριση σεζόν)",
+      degree_day_base: "Βαθμοημέρες: βάση °C (προεπιλογή 18)",
+      christmas: "Χριστουγεννιάτικο θέμα (φαίνεται μόνο 1 Δεκ - 6 Ιαν)",
+      weather_effects: "Εφέ καιρού στην κάρτα (βροχή, χιόνι, συννεφιά…)",
+      weather_effects_test: "Δοκιμή καιρού (μόνο για να τα δεις)",
+      oil_days_window: "Πετρέλαιο: ημέρες για τον μέσο όρο χρήσης (0 = από τον μήνα)",
+      burner_max_hours: "Ειδοποίηση: καυστήρας συνεχώς αναμμένος πάνω από N ώρες (0 = όχι)",
+      night_dim: "Νυχτερινό θέμα (η κάρτα σκουραίνει το βράδυ)",
+      night_dim_level: "Νυχτερινό θέμα: φωτεινότητα % (40 έως 95)",
+    },
+    help: {
+      has_radiators: "Αν έχεις σώματα: φαίνονται τα σώματα και το κουμπί τους. Θέλουν: θερμοστάτη (climate) και αισθητήρες εξαγωγής/εισαγωγής.",
+      has_boiler: "Αν έχεις μπόιλερ (ζεστό νερό): φαίνεται το μπόιλερ και το Turbo. Θέλει ρελέ για το Turbo.",
+      has_underfloor: "Αν έχεις ενδοδάπεδα: φαίνονται τα ενδοδάπεδα. ΠΡΟΣΟΧΗ: θέλουν τρίοδη βάνα ανάμιξης.",
+      show_compensation: "Πάνελ αντιστάθμισης (καμπύλη νερού ανάλογα με τον καιρό). Θέλει ρελέ 6 και τα βοηθητικά του examples.",
+      show_oil: "Πάνελ κόστους πετρελαίου. Θέλει τα βοηθητικά hestia_oil_* (examples/6-oil-cost.yaml).",
+      show_schedule: "Πάνελ προγράμματος ωρών. Θέλει τα βοηθητικά και την αυτοματοποίηση του examples/7.",
+      show_chart: "Γράφημα θερμοκρασιών και κουμπί «📊 Μήνας». Χρησιμοποιεί το ιστορικό του HA.",
+      cycles_per_hour: "Αν ο καυστήρας ανάψει πάνω από N φορές μέσα σε μία ώρα, βγαίνει κόκκινο μήνυμα. 0 = κλειστό. Προεπιλογή 5.",
+      flue_entity: "Βάλε εδώ τον αισθητήρα καυσαερίων (π.χ. MAX31855). Χωρίς αισθητήρα, το κουτί δεν φαίνεται.",
+      burner_hours_entity: "Προαιρετικό. Αισθητήρας που μετράει συνολικές ώρες καυστήρα (sensor.hestia_burner_hours). Έτσι το «📈 Σύγκριση» κρατά στοιχεία χρόνια. Χωρίς αυτόν δείχνει μόνο τις τελευταίες ~35 ημέρες.",
+      christmas: "Αν το ανοίξεις: φωτάκια και χιόνι που πέφτει, ΜΟΝΟ από 1 Δεκεμβρίου ως 6 Ιανουαρίου. Έξω από αυτές τις ημερομηνίες δεν φαίνεται τίποτα.",
+      weather_effects: "Αν το ανοίξεις, η κάρτα αλλάζει με τον πραγματικό καιρό: σταγόνες όταν βρέχει, νιφάδες όταν χιονίζει, ελαφρύ σκούρο όταν έχει συννεφιά, ομίχλη, αστραπές. Με ήλιο μένει όπως είναι. Είναι διακριτικό και δεν κρύβει τα νούμερα. Παίρνει τον καιρό από το «Καιρός» (ομάδα 1) ή από τον καιρό της περιοχής σου.",
+      oil_days_window: "Η κάρτα υπολογίζει πόσες ημέρες φτάνει το πετρέλαιο από την πραγματική χρήση των τελευταίων N ημερών (προεπιλογή 14) και δείχνει και πότε περίπου τελειώνει. 0 = παλιά εκτίμηση από τον μήνα. Θέλει ιστορικό καυστήρα και λίτρα στο ντεπόζιτο.",
+      burner_max_hours: "Αν ο καυστήρας δουλεύει συνεχώς πάνω από N ώρες, βγαίνει κόκκινο μήνυμα στην κάρτα. 0 = κλειστό. Προεπιλογή 6. Για μήνυμα στο κινητό δες το αρχείο ειδοποιήσεων.",
+      night_dim: "«Μετά τη δύση» = η κάρτα σκουραίνει όταν ο ήλιος (sun.sun) είναι κάτω από τον ορίζοντα, για να μη θαμπώνει το βράδυ. «Πάντα» είναι για δοκιμή.",
+      night_dim_level: "Πόσο φωτεινή μένει η κάρτα όταν σκουραίνει. 70 = ελαφριά μείωση, 50 = πολύ σκοτεινή. Προεπιλογή 70.",
+      weather_effects_test: "Διάλεξε έναν καιρό για να δεις πώς φαίνεται. «Αυτόματα» = ο πραγματικός καιρός. Μετά την δοκιμή γύρισέ το σε «Αυτόματα».",
+    },
+    title0: "🧭 0 · Τι έχεις στο σπίτι σου; (ξεκίνα από εδώ)",
+    title6: "📊 6 · Επιπλέον κουτιά, καυσαέρια, μήνας",
+    title7: "🎨 7 · Εμφάνιση και εφέ (στυλ, χρώμα, νέον, καιρός, Χριστούγεννα, νύχτα)",
+    nightopt: {"off": "Κλειστό", "auto": "Μετά τη δύση του ήλιου", "on": "Πάντα (για δοκιμή)"},
+    wxopt: {"auto": "Αυτόματα (πραγματικός καιρός)", "sunny": "Ήλιος", "cloudy": "Συννεφιά", "rainy": "Βροχή", "pouring": "Δυνατή βροχή", "snowy": "Χιόνι", "fog": "Ομίχλη", "lightning": "Καταιγίδα"},
+    t: {
+      month: "📊 Μήνας", cmp: "📈 Σύγκριση", cmpTitle: "Σύγκριση σεζόν",
+      cmpThis: "ΑΥΤΗ Η ΣΕΖΟΝ", cmpPrev: "ΠΕΡΣΙΝΗ (ίδια περίοδος)", cmpDiff: "ΔΙΑΦΟΡΑ", cmpInThis: "ΕΣΩΤΕΡΙΚΗ μ.ο. ΑΥΤΗ", cmpInPrev: "ΕΣΩΤΕΡΙΚΗ μ.ο. ΠΕΡΣΙΝΗ",
+      uL: "Λίτρα ανά βαθμοημέρα (μικρότερο = καλύτερο)", uH: "Ώρες καυστήρα ανά βαθμοημέρα (μικρότερο = καλύτερο)", monthsT: "Ανά μήνα (σεζόν Σεπτέμβριος – Αύγουστος)",
+      scT: "Εξωτερική θερμοκρασία → κατανάλωση (κάθε τελεία = μία ημέρα)", scNote: "Οι ευθείες δείχνουν τη τάση. Όσο πιο χαμηλά η ευθεία, τόσο λιγότερο καίει ο λέβητας για την ίδια θερμοκρασία.",
+      sThis: "Αυτή η σεζόν", sPrev: "Περσινή σεζόν", inL: "Εσωτερική",
+      cmpNone: "Δεν υπάρχουν ακόμα στοιχεία καυστήρα.", cmpNoOut: "Χωρίς αισθητήρα εξωτερικής θερμοκρασίας δεν γίνεται σύγκριση.",
+      cmpNoStat: "Τώρα φαίνονται μόνο οι τελευταίες ~35 ημέρες. Για να μένουν τα στοιχεία χρόνια, φτιάξε τον αισθητήρα ωρών καυστήρα (δες οδηγίες) και βάλ' τον στο «Αισθητήρας ωρών καυστήρα».",
+      buys: "📜 Αγορές",
+      cyc: "Ο καυστήρας άναψε {n} φορές την τελευταία ώρα (όριο {m}). Έλεγξε τον λέβητα.",
+      boiler: "ΛΕΒΗΤΑΣ", rads: "ΣΩΜΑΤΑ", floor: "ΕΝΔΟΔΑΠΕΔΑ", flue: "ΚΑΥΣΑΕΡΙΑ",
+      moTitle: "Ο μήνας", tabCur: "Αυτός ο μήνας", tabPrev: "Προηγούμενος", tabLast: "Πέρυσι",
+      hours: "ΩΡΕΣ ΚΑΥΣΤΗΡΑ", ign: "ΑΝΑΜΜΕΝΑ", litres: "ΛΙΤΡΑ (εκτίμηση)", lpdd: "ΛΙΤΡΑ / ΒΑΘΜΟΗΜΕΡΑ", cost: "ΚΟΣΤΟΣ (εκτίμηση)", fAvg: "ΚΑΥΣΑΕΡΙΑ μ.ο.",
+      chartL: "Λίτρα ανά ημέρα", chartH: "Ώρες καυστήρα ανά ημέρα", outL: "Εξωτερική °C", ddL: "Βαθμοημέρες", flueL: "Καυσαέρια °C (μ.ο. ημέρας)",
+      loading: "Φόρτωση…", nodata: "Δεν υπάρχουν δεδομένα για αυτή την περίοδο.",
+      partial: "Δεδομένα μόνο για {n} από {m} ημέρες. Το HA κρατά το ιστορικό λίγες μέρες (δες README: purge_keep_days).",
+      noSrc: "Δεν βρέθηκε πηγή για τον καυστήρα (ρελέ 6 / ρελέ 7 / ζήτηση ή burner_entity).",
+      close: "Κλείσιμο", buyTitle: "Ιστορικό αγορών πετρελαίου", date: "ΗΜ/ΝΙΑ", lit: "ΛΙΤΡΑ", price: "€/ΛΙΤΡΟ", sum: "ΣΥΝΟΛΟ €",
+      season: "Αυτή η σεζόν", empty: "Καμία αγορά καταγραμμένη ακόμα. Θα φαίνονται όσες καταχωρίσεις γίνουν από τώρα με το πράσινο κουμπί.",
+      buyNote: "Κρατιούνται οι τελευταίες ~15 αγορές.",
+      daysLeft: "το πετρέλαιο φτάνει έως {d}",
+      contRun: "Ο καυστήρας δουλεύει συνεχώς {h} ώρες (όριο {m} ώρες). Έλεγξε τον λέβητα.",
+      priceT: "Τιμή ανά λίτρο στις αγορές", priceAvg: "μέση τιμή",
+      trvTitle: "Κεφαλή καλοριφέρ", trvNow: "ΚΕΦΑΛΗ", trvRoom: "ΔΩΜΑΤΙΟ", trvOpen: "ΟΡΙΟ ΑΝΟΙΓΜΑΤΟΣ", trvClose: "ΟΡΙΟ ΚΛΕΙΣΙΜΑΤΟΣ", trvWin: "ΠΑΡΑΘΥΡΟ", trvWinOn: "Ανοιχτό", trvWinOff: "Κλειστό", trvAct: "ΚΑΤΑΣΤΑΣΗ", trvBat: "ΜΠΑΤΑΡΙΑ", trvTarget: "ΣΤΟΧΟΣ", trvModeL: "Λειτουργία", trvNone: "Δεν βρέθηκε η κεφαλή. Έλεγξε το όνομά της στις ρυθμίσεις.",
+      trvModes: {"heat": "Θέρμανση", "off": "Κλειστή", "auto": "Αυτόματο", "cool": "Δροσισμός", "heat_cool": "Θέρμ./Δρόσ.", "dry": "Αφύγρανση", "fan_only": "Ανεμιστήρας"},
+      trvActs: {"heating": "Ζεσταίνει", "idle": "Αδράνεια", "off": "Σβηστή", "cooling": "Δροσίζει"},
+    },
+  },
+  en: {
+    lab: {
+      cycles_per_hour: "Alert: more than N ignitions per hour (0 = off)",
+      box_boiler: "Temperature box: boiler (sensor)",
+      box_radiators: "Temperature box: radiators (sensor)",
+      box_floor: "Temperature box: underfloor (sensor)",
+      flue_entity: "Flue-gas box (temperature sensor)",
+      burner_hours_entity: "Burner hours sensor (for the season comparison)",
+      degree_day_base: "Degree days: base °C (default 18)",
+      christmas: "Christmas theme (shown only 1 Dec - 6 Jan)",
+      weather_effects: "Weather effects on the card (rain, snow, clouds…)",
+      weather_effects_test: "Weather test (only to preview)",
+      oil_days_window: "Oil: days used for the average use (0 = from the month)",
+      burner_max_hours: "Alert: burner running non-stop for more than N hours (0 = off)",
+      night_dim: "Night theme (the card dims in the evening)",
+      night_dim_level: "Night theme: brightness % (40 to 95)",
+    },
+    help: {
+      has_radiators: "If you have radiators: they and their button are shown. Needs: thermostat (climate) and supply/return sensors.",
+      has_boiler: "If you have a hot-water tank: the tank and Turbo are shown. Turbo needs a relay.",
+      has_underfloor: "If you have underfloor heating: it is shown. CAUTION: it needs a 3-way mixing valve.",
+      show_compensation: "Compensation panel (water curve by weather). Needs relay 6 and the helpers from the examples.",
+      show_oil: "Oil cost panel. Needs the hestia_oil_* helpers (examples/6-oil-cost.yaml).",
+      show_schedule: "Time schedule panel. Needs the helpers and the automation of examples/7.",
+      show_chart: "Temperature chart and the \"📊 Month\" button. Uses the HA history.",
+      cycles_per_hour: "If the burner starts more than N times within one hour, a red message appears. 0 = off. Default 5.",
+      flue_entity: "Put your flue-gas sensor here (e.g. MAX31855). Without a sensor the box is not shown.",
+      burner_hours_entity: "Optional. A sensor that counts total burner hours (sensor.hestia_burner_hours). With it \"📈 Compare\" keeps data for years. Without it only the last ~35 days are shown.",
+      christmas: "If on: lights and falling snow, ONLY from 1 December to 6 January. Outside these dates nothing is shown.",
+      weather_effects: "If on, the card follows the real weather: drops when it rains, flakes when it snows, a light darkening when it is cloudy, fog, lightning. With sun nothing changes. It is subtle and never hides the numbers. It uses the weather entity of group 1 or the weather of your location.",
+      oil_days_window: "The card works out how many days the oil lasts from the real use of the last N days (default 14) and shows roughly when it runs out. 0 = old estimate from the month. Needs the burner history and litres in the tank.",
+      burner_max_hours: "If the burner runs non-stop for more than N hours, a red message appears on the card. 0 = off. Default 6. For a phone message see the notifications file.",
+      night_dim: "\"After sunset\" = the card dims while the sun (sun.sun) is below the horizon, so it does not dazzle at night. \"Always\" is for testing.",
+      night_dim_level: "How bright the card stays while dimmed. 70 = light dimming, 50 = very dark. Default 70.",
+      weather_effects_test: "Pick a weather to preview how it looks. \"Automatic\" = the real weather. After testing set it back to \"Automatic\".",
+    },
+    title0: "🧭 0 · What do you have at home? (start here)",
+    title6: "📊 6 · Extra boxes, flue gas, month",
+    title7: "🎨 7 · Look and effects (style, colour, neon, weather, Christmas, night)",
+    nightopt: {"off": "Off", "auto": "After sunset", "on": "Always (to preview)"},
+    wxopt: {"auto": "Automatic (real weather)", "sunny": "Sunny", "cloudy": "Cloudy", "rainy": "Rain", "pouring": "Heavy rain", "snowy": "Snow", "fog": "Fog", "lightning": "Thunderstorm"},
+    t: {
+      month: "📊 Month", cmp: "📈 Compare", cmpTitle: "Season comparison",
+      cmpThis: "THIS SEASON", cmpPrev: "LAST SEASON (same period)", cmpDiff: "DIFFERENCE", cmpInThis: "INDOOR avg THIS", cmpInPrev: "INDOOR avg LAST",
+      uL: "Litres per degree-day (lower = better)", uH: "Burner hours per degree-day (lower = better)", monthsT: "Per month (season September – August)",
+      scT: "Outdoor temperature → consumption (each dot = one day)", scNote: "The lines show the trend. The lower the line, the less the boiler burns for the same outdoor temperature.",
+      sThis: "This season", sPrev: "Last season", inL: "Indoor",
+      cmpNone: "No burner data yet.", cmpNoOut: "No comparison without an outdoor temperature sensor.",
+      cmpNoStat: "Only the last ~35 days are shown now. To keep the data for years, create the burner-hours sensor (see instructions) and set it in \"Burner hours sensor\".",
+      buys: "📜 Purchases",
+      cyc: "The burner started {n} times in the last hour (limit {m}). Check the boiler.",
+      boiler: "BOILER", rads: "RADIATORS", floor: "UNDERFLOOR", flue: "FLUE GAS",
+      moTitle: "The month", tabCur: "This month", tabPrev: "Previous", tabLast: "Last year",
+      hours: "BURNER HOURS", ign: "IGNITIONS", litres: "LITRES (estimate)", lpdd: "LITRES / DEGREE-DAY", cost: "COST (estimate)", fAvg: "FLUE GAS avg",
+      chartL: "Litres per day", chartH: "Burner hours per day", outL: "Outdoor °C", ddL: "Degree-days", flueL: "Flue gas °C (daily average)",
+      loading: "Loading…", nodata: "No data for this period.",
+      partial: "Data for only {n} of {m} days. HA keeps only a few days of history (see README: purge_keep_days).",
+      noSrc: "No source for the burner found (relay 6 / relay 7 / demand or burner_entity).",
+      close: "Close", buyTitle: "Oil purchase history", date: "DATE", lit: "LITRES", price: "€/LITRE", sum: "TOTAL €",
+      season: "This season", empty: "No purchase recorded yet. Purchases made from now on with the green button will appear here.",
+      buyNote: "The last ~15 purchases are kept.",
+      daysLeft: "the oil lasts until {d}",
+      contRun: "The burner has been running non-stop for {h} hours (limit {m} hours). Check the boiler.",
+      priceT: "Price per litre of each purchase", priceAvg: "average price",
+      trvTitle: "Radiator valve", trvNow: "VALVE", trvRoom: "ROOM", trvOpen: "OPEN LIMIT", trvClose: "CLOSE LIMIT", trvWin: "WINDOW", trvWinOn: "Open", trvWinOff: "Closed", trvAct: "STATUS", trvBat: "BATTERY", trvTarget: "TARGET", trvModeL: "Mode", trvNone: "The valve was not found. Check its name in the settings.",
+      trvModes: {"heat": "Heat", "off": "Off", "auto": "Auto", "cool": "Cool", "heat_cool": "Heat/Cool", "dry": "Dry", "fan_only": "Fan"},
+      trvActs: {"heating": "Heating", "idle": "Idle", "off": "Off", "cooling": "Cooling"},
+    },
+  },
+  de: {
+    lab: {
+      cycles_per_hour: "Warnung: mehr als N Brennerstarts pro Stunde (0 = aus)",
+      box_boiler: "Temperaturfeld: Kessel (Sensor)",
+      box_radiators: "Temperaturfeld: Heizkörper (Sensor)",
+      box_floor: "Temperaturfeld: Fußboden (Sensor)",
+      flue_entity: "Abgasfeld (Temperatursensor)",
+      burner_hours_entity: "Brennerstunden-Sensor (für den Saisonvergleich)",
+      degree_day_base: "Gradtage: Basis °C (Standard 18)",
+      christmas: "Weihnachtsthema (nur 1. Dez - 6. Jan sichtbar)",
+      weather_effects: "Wettereffekte auf der Karte (Regen, Schnee, Wolken…)",
+      weather_effects_test: "Wettertest (nur zur Vorschau)",
+      oil_days_window: "Öl: Tage für den Durchschnittsverbrauch (0 = vom Monat)",
+      burner_max_hours: "Warnung: Brenner läuft ohne Pause länger als N Stunden (0 = aus)",
+      night_dim: "Nachtmodus (Karte wird abends dunkler)",
+      night_dim_level: "Nachtmodus: Helligkeit % (40 bis 95)",
+    },
+    help: {
+      has_radiators: "Mit Heizkörpern: sie und ihr Knopf werden gezeigt. Brauchen Thermostat (climate) und Vor-/Rücklaufsensoren.",
+      has_boiler: "Mit Warmwasserspeicher: Speicher und Turbo werden gezeigt. Turbo braucht ein Relais.",
+      has_underfloor: "Mit Fußbodenheizung: wird gezeigt. ACHTUNG: braucht ein 3-Wege-Mischventil.",
+      show_compensation: "Kompensations-Panel (Wasserkurve nach Wetter). Braucht Relais 6 und die Helfer aus den Beispielen.",
+      show_oil: "Ölkosten-Panel. Braucht die hestia_oil_*-Helfer (examples/6-oil-cost.yaml).",
+      show_schedule: "Zeitplan-Panel. Braucht die Helfer und die Automation aus examples/7.",
+      show_chart: "Temperaturdiagramm und der Knopf \"📊 Monat\". Nutzt den HA-Verlauf.",
+      cycles_per_hour: "Startet der Brenner mehr als N-mal pro Stunde, erscheint eine rote Meldung. 0 = aus. Standard 5.",
+      flue_entity: "Hier den Abgassensor eintragen (z. B. MAX31855). Ohne Sensor wird das Feld nicht gezeigt.",
+      burner_hours_entity: "Optional. Sensor, der die gesamten Brennerstunden zählt (sensor.hestia_burner_hours). Damit speichert \"📈 Vergleich\" Daten über Jahre. Ohne ihn nur die letzten ~35 Tage.",
+      christmas: "Wenn an: Lichter und fallender Schnee, NUR vom 1. Dezember bis 6. Januar. Außerhalb dieser Zeit wird nichts angezeigt.",
+      weather_effects: "Wenn an, folgt die Karte dem echten Wetter: Tropfen bei Regen, Flocken bei Schnee, leichte Abdunkelung bei Bewölkung, Nebel, Blitze. Bei Sonne bleibt alles wie es ist. Dezent, verdeckt keine Zahlen. Nutzt die Wetter-Entität aus Gruppe 1 oder das Wetter deines Standorts.",
+      oil_days_window: "Die Karte rechnet aus dem echten Verbrauch der letzten N Tage (Standard 14) aus, wie viele Tage das Öl reicht, und zeigt ungefähr wann es leer ist. 0 = alte Schätzung vom Monat. Braucht den Brennerverlauf und Liter im Tank.",
+      burner_max_hours: "Läuft der Brenner länger als N Stunden ohne Pause, erscheint eine rote Meldung auf der Karte. 0 = aus. Standard 6. Für eine Handy-Meldung siehe die Benachrichtigungs-Datei.",
+      night_dim: "\"Nach Sonnenuntergang\" = die Karte wird dunkler, solange die Sonne (sun.sun) unter dem Horizont ist. \"Immer\" ist zum Testen.",
+      night_dim_level: "Wie hell die Karte bleibt, wenn sie gedimmt ist. 70 = leicht, 50 = sehr dunkel. Standard 70.",
+      weather_effects_test: "Wähle ein Wetter, um die Vorschau zu sehen. \"Automatisch\" = echtes Wetter. Nach dem Test wieder auf \"Automatisch\" stellen.",
+    },
+    title0: "🧭 0 · Was haben Sie zu Hause? (hier beginnen)",
+    title6: "📊 6 · Zusatzfelder, Abgas, Monat",
+    title7: "🎨 7 · Aussehen und Effekte (Stil, Farbe, Neon, Wetter, Weihnachten, Nacht)",
+    nightopt: {"off": "Aus", "auto": "Nach Sonnenuntergang", "on": "Immer (zur Vorschau)"},
+    wxopt: {"auto": "Automatisch (echtes Wetter)", "sunny": "Sonne", "cloudy": "Bewölkt", "rainy": "Regen", "pouring": "Starker Regen", "snowy": "Schnee", "fog": "Nebel", "lightning": "Gewitter"},
+    t: {
+      month: "📊 Monat", cmp: "📈 Vergleich", cmpTitle: "Saisonvergleich",
+      cmpThis: "DIESE SAISON", cmpPrev: "LETZTE SAISON (gleicher Zeitraum)", cmpDiff: "UNTERSCHIED", cmpInThis: "INNEN Ø DIESE", cmpInPrev: "INNEN Ø LETZTE",
+      uL: "Liter pro Gradtag (kleiner = besser)", uH: "Brennerstunden pro Gradtag (kleiner = besser)", monthsT: "Pro Monat (Saison September – August)",
+      scT: "Außentemperatur → Verbrauch (jeder Punkt = ein Tag)", scNote: "Die Linien zeigen den Trend. Je tiefer die Linie, desto weniger verbrennt der Kessel bei gleicher Außentemperatur.",
+      sThis: "Diese Saison", sPrev: "Letzte Saison", inL: "Innen",
+      cmpNone: "Noch keine Brennerdaten.", cmpNoOut: "Ohne Außentemperatursensor kein Vergleich.",
+      cmpNoStat: "Aktuell nur die letzten ~35 Tage. Damit die Daten jahrelang bleiben, den Brennerstunden-Sensor anlegen (siehe Anleitung) und unter \"Brennerstunden-Sensor\" eintragen.",
+      buys: "📜 Käufe",
+      cyc: "Der Brenner ist in der letzten Stunde {n}-mal gestartet (Grenze {m}). Kessel prüfen.",
+      boiler: "KESSEL", rads: "HEIZKÖRPER", floor: "FUSSBODEN", flue: "ABGAS",
+      moTitle: "Der Monat", tabCur: "Dieser Monat", tabPrev: "Vormonat", tabLast: "Letztes Jahr",
+      hours: "BRENNERSTUNDEN", ign: "STARTS", litres: "LITER (Schätzung)", lpdd: "LITER / GRADTAG", cost: "KOSTEN (Schätzung)", fAvg: "ABGAS Ø",
+      chartL: "Liter pro Tag", chartH: "Brennerstunden pro Tag", outL: "Außen °C", ddL: "Gradtage", flueL: "Abgas °C (Tagesmittel)",
+      loading: "Lädt…", nodata: "Keine Daten für diesen Zeitraum.",
+      partial: "Daten nur für {n} von {m} Tagen. HA behält nur wenige Tage Verlauf (siehe README: purge_keep_days).",
+      noSrc: "Keine Quelle für den Brenner gefunden (Relais 6 / Relais 7 / Anforderung oder burner_entity).",
+      close: "Schließen", buyTitle: "Ölkäufe", date: "DATUM", lit: "LITER", price: "€/LITER", sum: "SUMME €",
+      season: "Diese Saison", empty: "Noch kein Kauf erfasst. Käufe, die ab jetzt mit dem grünen Knopf gebucht werden, erscheinen hier.",
+      buyNote: "Die letzten ~15 Käufe werden gespeichert.",
+      daysLeft: "das Öl reicht bis {d}",
+      contRun: "Der Brenner läuft seit {h} Stunden ohne Pause (Grenze {m} Stunden). Kessel prüfen.",
+      priceT: "Preis pro Liter der Käufe", priceAvg: "Durchschnittspreis",
+      trvTitle: "Heizkörperventil", trvNow: "VENTIL", trvRoom: "RAUM", trvOpen: "ÖFFNUNGSGRENZE", trvClose: "SCHLIESSGRENZE", trvWin: "FENSTER", trvWinOn: "Offen", trvWinOff: "Zu", trvAct: "STATUS", trvBat: "BATTERIE", trvTarget: "ZIEL", trvModeL: "Modus", trvNone: "Das Ventil wurde nicht gefunden. Namen in den Einstellungen prüfen.",
+      trvModes: {"heat": "Heizen", "off": "Aus", "auto": "Auto", "cool": "Kühlen", "heat_cool": "Heizen/Kühlen", "dry": "Trocknen", "fan_only": "Lüfter"},
+      trvActs: {"heating": "Heizt", "idle": "Bereit", "off": "Aus", "cooling": "Kühlt"},
+    },
+  },
+};
+function lfcV(hass) { return LFC_V12[lfcLang(hass)] || LFC_V12.en; }
+const LFC_V12CSS = `
+        .tl{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}
+        .tile{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,200,150,.2);text-align:center}
+        .tile small{display:block;font-size:11px;color:#b9917a;letter-spacing:.5px}
+        .tile b{display:block;font:700 24px 'DejaVu Sans Mono','Courier New',monospace;color:#fff3e4;margin-top:4px}
+        .mvg{width:100%;height:auto;display:block;margin-top:12px;touch-action:pan-y}
+        .mw{position:relative}
+        .mtip{position:absolute;display:none;z-index:5;pointer-events:none;padding:8px 12px;border-radius:12px;background:rgba(20,10,6,.92);border:1px solid rgba(255,170,100,.55);box-shadow:0 8px 24px rgba(0,0,0,.55);color:#ffe9d6;font:600 13px sans-serif;white-space:nowrap}
+        .mtip .d{color:#b9917a;font-size:12px;margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid rgba(255,200,150,.18)}
+        .mtip .r{display:flex;gap:14px;padding:1px 0}
+        .mtip .r b{margin-left:auto;font-family:"Courier New",monospace;color:#ffd2a6}
+        .lg{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#b9917a;margin-top:6px}
+        .lg i{display:inline-block;width:14px;height:5px;border-radius:2px;margin-right:6px;vertical-align:middle}
+        .tbl{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+        .tbl th{font-size:11px;color:#b9917a;font-weight:600;text-align:right;padding:6px 8px;letter-spacing:.5px}
+        .tbl th:first-child,.tbl td:first-child{text-align:left}
+        .tbl td{padding:8px;text-align:right;border-top:1px solid rgba(255,200,150,.15);color:#e8c8ae;font-family:'DejaVu Sans Mono','Courier New',monospace}
+        .tbl tr.sum td{color:#ffc24d;font-weight:700}
+        .note{margin-top:12px;font-size:13px;color:#ffc24d;border:1px solid rgba(255,194,77,.35);border-radius:12px;padding:8px 12px;background:rgba(255,194,77,.08)}
+`;
+
 class HestiaFlowCard extends HTMLElement {
+  static getConfigElement() {
+    return document.createElement("hestia-flow-card-editor");
+  }
   static getConfigForm() {
     const ent = (domain, extra) => ({ entity: Object.assign({ domain: domain }, extra || {}) });
     const ents = (d) => ({ entity: { domain: d } });
@@ -626,9 +871,19 @@ class HestiaFlowCard extends HTMLElement {
       de: ["🟢 1 · Nur Anzeige (Thermostat + 3 Sensoren)", "🔵 2 · Kompensation (braucht ein Relais)", "🟠 3 · Turbo und Speicher (Relais, 3-Wege-Ventile)", "🔴 4 · Fußbodenheizung ⚠ braucht ein 3-Wege-Mischventil", "🌡 5 · Räume (bis zu 8 Raumsensoren)"],
     };
     const T = TT[lfcLang()] || TT.en;
+    const V12 = lfcV();
     const grp = (n, title, schema, expanded) => ({ type: "expandable", name: "lfc_level" + n, title: title, flatten: true, expanded: !!expanded, schema: schema });
     return {
       schema: [
+        grp(0, V12.title0, [
+          { name: "has_radiators", selector: bool },
+          { name: "has_boiler", selector: bool },
+          { name: "has_underfloor", selector: bool },
+          { name: "show_compensation", selector: bool },
+          { name: "show_oil", selector: bool },
+          { name: "show_schedule", selector: bool },
+          { name: "show_chart", selector: bool },
+        ], true),
         grp(1, T[0], [
           { name: "name", selector: { text: {} } },
           { name: "outdoor_temp", selector: ent("sensor") },
@@ -637,15 +892,8 @@ class HestiaFlowCard extends HTMLElement {
           { name: "boiler_temp", selector: ent("sensor") },
           { name: "climate_entity", selector: ent("climate") },
           { name: "demand_entity", selector: { entity: {} } },
-          { name: "has_radiators", selector: bool },
           { name: "circulator_on_temp", selector: { number: { min: 20, max: 70, step: 1, mode: "box", unit_of_measurement: "°C" } } },
           { name: "warn_minutes", selector: { number: { min: 0, max: 5, step: 1, mode: "box" } } },
-          { name: "weather_entity", selector: ent("weather") },
-          { name: "show_weather", selector: bool },
-          { name: "show_neon_text", selector: bool },
-          { name: "neon_text", selector: { text: {} } },
-          { name: "theme", selector: { select: { mode: "dropdown", options: [{ value: "classic", label: (LFC_PT[lfcLang()] || LFC_PT.en).classic }, { value: "glass", label: (LFC_PT[lfcLang()] || LFC_PT.en).glass }] } } },
-          { name: "accent", selector: { select: { mode: "dropdown", options: [{ value: "orange", label: "🟠 Orange" }, { value: "cyan", label: "🔵 Cyan" }, { value: "purple", label: "🟣 Purple" }, { value: "gold", label: "🟡 Gold" }, { value: "green", label: "🟢 Green" }, { value: "pink", label: "🌸 Pink" }] } } },
           { name: "preset_night", selector: { number: { min: 10, max: 30, step: 0.5, mode: "box", unit_of_measurement: "°C" } } },
           { name: "preset_comfort", selector: { number: { min: 10, max: 30, step: 0.5, mode: "box", unit_of_measurement: "°C" } } },
           { name: "preset_warm", selector: { number: { min: 10, max: 30, step: 0.5, mode: "box", unit_of_measurement: "°C" } } },
@@ -658,26 +906,21 @@ class HestiaFlowCard extends HTMLElement {
           { name: "target_temp", selector: ent("sensor") },
           { name: "burner_entity", selector: { entity: {} } },
           { name: "burner_on_above", selector: { number: { min: 30, max: 400, step: 5, mode: "box", unit_of_measurement: "°C" } } },
-          { name: "show_compensation", selector: bool },
-          { name: "show_oil", selector: bool },
-          { name: "show_schedule", selector: bool },
-          { name: "show_chart", selector: bool },
           { name: "chart_room_entity", selector: ent("sensor") },
           { name: "fit_height", selector: bool },
           { name: "show_oil_litres", selector: bool },
           { name: "oil_low_liters", selector: { number: { min: 0, max: 5000, step: 10, mode: "box", unit_of_measurement: "L" } } },
+          { name: "oil_days_window", selector: { number: { min: 0, max: 60, step: 1, mode: "box", unit_of_measurement: "d" } } },
         ]),
         grp(3, T[2], [
           { name: "relay7", selector: ent("switch") },
           { name: "turbo_entity", selector: ents(["input_boolean", "switch"]) },
           { name: "confirm_turbo", selector: bool },
-          { name: "has_boiler", selector: bool },
           { name: "has_triodos", selector: bool },
           { name: "triodos_entity", selector: ents(["binary_sensor", "switch", "input_boolean", "sensor"]) },
           { name: "circulator_entity", selector: ents(["switch", "input_boolean", "binary_sensor"]) },
         ]),
         grp(4, T[3], [
-          { name: "has_underfloor", selector: bool },
           { name: "underfloor_entity", selector: ents(["input_boolean", "switch"]) },
           { name: "has_triodos_uf", selector: bool },
           { name: "triodos_uf_entity", selector: ents(["binary_sensor", "switch", "input_boolean", "sensor"]) },
@@ -688,16 +931,42 @@ class HestiaFlowCard extends HTMLElement {
           { name: "room" + i + "_temp", selector: ent("sensor") },
           { name: "room" + i + "_humidity", selector: ent("sensor") },
           { name: "room" + i + "_battery", selector: ent("sensor") },
+          { name: "room" + i + "_trv", selector: ent("climate") },
         ] })), false),
+        grp(6, V12.title6, [
+          { name: "cycles_per_hour", selector: { number: { min: 0, max: 30, step: 1, mode: "box" } } },
+          { name: "burner_max_hours", selector: { number: { min: 0, max: 48, step: 1, mode: "box", unit_of_measurement: "h" } } },
+          { name: "box_boiler", selector: ent("sensor") },
+          { name: "box_radiators", selector: ent("sensor") },
+          { name: "box_floor", selector: ent("sensor") },
+          { name: "flue_entity", selector: ent("sensor") },
+          { name: "burner_hours_entity", selector: ent("sensor") },
+          { name: "degree_day_base", selector: { number: { min: 10, max: 25, step: 1, mode: "box", unit_of_measurement: "°C" } } },
+        ], false),
+        grp(7, V12.title7, [
+          { name: "theme", selector: { select: { mode: "dropdown", options: [{ value: "classic", label: (LFC_PT[lfcLang()] || LFC_PT.en).classic }, { value: "glass", label: (LFC_PT[lfcLang()] || LFC_PT.en).glass }] } } },
+          { name: "accent", selector: { select: { mode: "dropdown", options: [{ value: "orange", label: "🟠 Orange" }, { value: "cyan", label: "🔵 Cyan" }, { value: "purple", label: "🟣 Purple" }, { value: "gold", label: "🟡 Gold" }, { value: "green", label: "🟢 Green" }, { value: "pink", label: "🌸 Pink" }] } } },
+          { name: "show_neon_text", selector: bool },
+          { name: "neon_text", selector: { text: {} } },
+          { name: "show_weather", selector: bool },
+          { name: "weather_entity", selector: ent("weather") },
+          { name: "christmas", selector: bool },
+          { name: "weather_effects", selector: bool },
+          { name: "weather_effects_test", selector: { select: { mode: "dropdown", options: ["auto", "sunny", "cloudy", "rainy", "pouring", "snowy", "fog", "lightning"].map((v) => ({ value: v, label: V12.wxopt[v] })) } } },
+          { name: "night_dim", selector: { select: { mode: "dropdown", options: ["off", "auto", "on"].map((v) => ({ value: v, label: V12.nightopt[v] })) } } },
+          { name: "night_dim_level", selector: { number: { min: 40, max: 95, step: 5, mode: "box", unit_of_measurement: "%" } } },
+        ], false),
       ],
       computeLabel: (schema) => {
         const lg = lfcLang();
-        const m = /^room(\d)_(name|temp|humidity|battery)$/.exec(schema.name);
+        const m = /^room(\d)_(name|temp|humidity|battery|trv)$/.exec(schema.name);
         if (m) return ((LFC_ROOM_LBL[lg] || LFC_ROOM_LBL.en)[m[2]]) + " (" + m[1] + ")";
         const PL = { stale_minutes: { el: "Σιωπηλός αισθητήρας μετά από (λεπτά, 0 = όχι)", en: "Silent sensor after (minutes, 0 = off)", de: "Sensor still nach (Minuten, 0 = aus)" }, away_entity: { el: "Διακόπτης «λείπω» (input_boolean)", en: "Away switch (input_boolean)", de: "Abwesenheits-Schalter (input_boolean)" }, away_temp_entity: { el: "Θερμοκρασία «λείπω» (input_number)", en: "Away temperature (input_number)", de: "Abwesenheits-Temperatur (input_number)" }, oil_low_liters: { el: "Ειδοποίηση λίγου πετρελαίου (L, 0 = όχι)", en: "Low oil warning (L, 0 = off)", de: "Warnung wenig Öl (L, 0 = aus)" }, accent: { el: "Χρώμα (στυλ γυαλί)", en: "Colour (glass style)", de: "Farbe (Glas-Stil)" }, theme: { el: "Στυλ κάρτας", en: "Card style", de: "Kartenstil" }, preset_night: { el: "Γρήγορο κουμπί «Βράδυ» (°C)", en: "Quick button Night (°C)", de: "Schnelltaste Nacht (°C)" }, preset_comfort: { el: "Γρήγορο κουμπί «Άνεση» (°C)", en: "Quick button Comfort (°C)", de: "Schnelltaste Komfort (°C)" }, preset_warm: { el: "Γρήγορο κουμπί «Ζέστη» (°C)", en: "Quick button Warm (°C)", de: "Schnelltaste Warm (°C)" } };
         if (PL[schema.name]) return PL[schema.name][lg] || PL[schema.name].en;
+        const VL = lfcV(); if (VL.lab[schema.name]) return VL.lab[schema.name];
         return (LFC_LABELS[lg] || LFC_LABELS.en)[schema.name] || schema.name;
       },
+      computeHelper: (schema) => lfcV().help[schema.name] || undefined,
     };
   }
 
@@ -730,11 +999,37 @@ class HestiaFlowCard extends HTMLElement {
     this._wxScan = 0;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this._render();
+    this._nightApply();
+  }
+
+  // ---------- v1.3.0: νυχτερινό θέμα (η κάρτα σκουραίνει μετά τη δύση) ----------
+  _nightApply() {
+    const c = this._config || {};
+    let m = c.night_dim;
+    if (m === true) m = "auto";
+    let on = false;
+    if (m === "on") on = true;
+    else if (m === "auto" && this._hass) {
+      const sun = this._hass.states[c.night_dim_entity || "sun.sun"];
+      if (sun) on = sun.state === "below_horizon";
+      else { const w = this._wx(true); on = !!(w && w.night); }
+    }
+    const lv = parseFloat(c.night_dim_level), p = Math.max(40, Math.min(95, isNaN(lv) ? 70 : lv));
+    const f = on ? "brightness(" + (p / 100).toFixed(2) + ") saturate(.92)" : "";
+    if (this._nf === f) return;
+    this._nf = f;
+    this.style.transition = "filter 2s";
+    this.style.filter = f;
+  }
+
+  connectedCallback() {
+    if (this.shadowRoot && this._config) { this._xl = 0; this._xmasApply(); this._wxApply(); this._nightApply(); }
   }
 
   disconnectedCallback() {
     this._popClose();
     clearTimeout(this._warnT);
+    clearTimeout(this._wfT); this._wfT = 0;
     clearTimeout(this._cpt);
     clearTimeout(this._pt);
   }
@@ -802,6 +1097,8 @@ class HestiaFlowCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this._render();
+    this._wxApply();
+    this._nightApply();
     this._popPaint();
   }
 
@@ -896,6 +1193,8 @@ class HestiaFlowCard extends HTMLElement {
     };
     const ol = parseFloat(c.oil_low_liters), low = isNaN(ol) ? 100 : ol;
     if (oil && oil.stock !== null && low > 0 && oil.stock > 0 && oil.stock < low) out.push(PT.lowOil.replace("{x}", oil.stock.toFixed(0)));
+    { const cl = parseFloat(c.cycles_per_hour), cm = isNaN(cl) ? 5 : cl; if (cm > 0 && this._cyc && this._cyc.n > cm) out.push(lfcV(this._hass).t.cyc.replace("{n}", String(this._cyc.n)).replace("{m}", String(cm))); }
+    { const hm = this._hMax(); if (hm > 0 && this._burning && this._cyc && this._cyc.hrs > hm) out.push(lfcV(this._hass).t.contRun.replace("{h}", this._cyc.hrs.toFixed(1)).replace("{m}", String(hm))); }
     chk(c.outdoor_temp, L.outdoor); chk(c.supply_temp); chk(c.return_temp); chk(c.boiler_temp);
     chk(c.climate_entity, null, true);
     for (let i = 1; i <= 8; i++) if (c["room" + i + "_temp"]) chk(c["room" + i + "_temp"], String(c["room" + i + "_name"] || ""));
@@ -915,21 +1214,53 @@ class HestiaFlowCard extends HTMLElement {
   }
 
   // ---------- Δωμάτια (έως 8): room<i>_name / _temp / _humidity / _battery ----------
+  // άλλες οντότητες της ίδιας συσκευής (π.χ. μπαταρία και άνοιγμα της κεφαλής από το Zigbee2MQTT)
+  _sib(id) {
+    const h = this._hass;
+    if (!h || !h.entities || !h.entities[id] || !h.entities[id].device_id) return null;
+    const dev = h.entities[id].device_id, n = Object.keys(h.entities).length, k = this._sibC && this._sibC[id];
+    if (k && k.n === n) return k.v;
+    const S = h.states, v = { bat: null, open: null, close: null, win: null };
+    Object.keys(h.entities).forEach((e) => {
+      if (e === id || h.entities[e].device_id !== dev || !S[e]) return;
+      const a = S[e].attributes || {}, dc = a.device_class, dom = e.split(".")[0];
+      if (dom === "sensor" && (dc === "battery" || /battery/.test(e))) v.bat = e;
+      else if (/valve_opening_degree/.test(e)) v.open = e;
+      else if (/valve_closing_degree/.test(e)) v.close = e;
+      else if ((dom === "binary_sensor" || dom === "switch") && (/open_window|window_open|window_detection/.test(e) || dc === "window")) v.win = e;
+    });
+    this._sibC = this._sibC || {};
+    this._sibC[id] = { n: n, v: v };
+    return v;
+  }
   _rooms() {
     const c = this._config || {}, S = this._hass ? this._hass.states : {}, out = [];
     const num = (id) => { const e = id && S[id]; const v = e ? parseFloat(e.state) : NaN; return isNaN(v) ? null : v; };
     for (let i = 1; i <= 8; i++) {
-      const id = c["room" + i + "_temp"];
-      if (!id) continue;
-      const fn = S[id] && S[id].attributes && S[id].attributes.friendly_name;
-      out.push({ i: i, name: String(c["room" + i + "_name"] || fn || "#" + i), t: num(id), h: num(c["room" + i + "_humidity"]), b: num(c["room" + i + "_battery"]) });
+      const id = c["room" + i + "_temp"], tvId = c["room" + i + "_trv"];
+      if (!id && !tvId) continue;
+      const ts = tvId && S[tvId] ? S[tvId] : null, ta = ts ? ts.attributes || {} : {};
+      const fn = (S[id] && S[id].attributes && S[id].attributes.friendly_name) || ta.friendly_name;
+      let t = num(id), b = num(c["room" + i + "_battery"]);
+      if (t === null && ts) { const v = parseFloat(ta.current_temperature); if (!isNaN(v)) t = v; }
+      const sb = tvId ? this._sib(tvId) : null;
+      if (b === null && sb && sb.bat && S[sb.bat]) { const v = parseFloat(S[sb.bat].state); if (!isNaN(v)) b = v; }
+      if (b === null && ts) { const v = parseFloat(ta.battery != null ? ta.battery : ta.battery_level); if (!isNaN(v)) b = v; }
+      const o = { i: i, name: String(c["room" + i + "_name"] || fn || "#" + i), t: t, h: num(c["room" + i + "_humidity"]), b: b, rs: !!id && num(id) !== null };
+      if (tvId) {
+        const sp = ts ? parseFloat(ta.temperature) : NaN;
+        o.tv = ts ? { id: tvId, sp: isNaN(sp) ? null : sp, mode: ts.state, act: ta.hvac_action || null, ok: ts.state !== "unavailable" && ts.state !== "unknown", win: !!(sb && sb.win && S[sb.win] && S[sb.win].state === "on") } : { id: tvId, gone: true, ok: false, sp: null, mode: "", act: null };
+      }
+      out.push(o);
     }
     return out;
   }
   _roomTile(r) {
     const col = lfcRoomCol(r.t);
     const low = r.b !== null && r.b < 20;
-    return `<div class="rm" style="--rc:${col}"><div class="rn">${lfcEsc(r.name)}</div><div class="rt">${r.t === null ? "--" : r.t.toFixed(1)}°</div><div class="rx">${r.h !== null ? `<span>💧${Math.round(r.h)}%</span>` : ""}${r.b !== null ? `<span class="${low ? "low" : ""}">🔋${Math.round(r.b)}%${low ? " ⚠" : ""}</span>` : ""}</div></div>`;
+    const tv = r.tv;
+    const chip = tv ? `<div class="rv ${!tv.ok ? "off" : tv.act === "heating" ? "on" : ""}">🎯 ${!tv.ok ? "?" : tv.mode === "off" ? "OFF" : tv.sp !== null ? tv.sp.toFixed(1) + "°" : "--"}${tv.win ? " 🪟" : ""}</div>` : "";
+    return `<div class="rm${tv ? " tv" : ""}" style="--rc:${col}"${tv ? ` data-trv="${r.i}"` : ""}><div class="rn">${lfcEsc(r.name)}</div><div class="rt">${r.t === null ? "--" : r.t.toFixed(1)}°</div><div class="rx">${r.h !== null ? `<span>💧${Math.round(r.h)}%</span>` : ""}${r.b !== null ? `<span class="${low ? "low" : ""}">🔋${Math.round(r.b)}%${low ? " ⚠" : ""}</span>` : ""}</div>${chip}</div>`;
   }
 
   // ---------- Παράθυρο θερμοστάτη (theme: glass) ----------
@@ -1183,6 +1514,799 @@ class HestiaFlowCard extends HTMLElement {
     });
   }
 
+  // ======================= v1.2.0 =======================
+  _hq(ids, start, end, attrs, sig) {
+    if (!ids.length || !this._hass || !this._hass.callWS) return Promise.resolve({});
+    return this._hass.callWS({ type: "history/history_during_period", start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(), entity_ids: ids, minimal_response: !attrs, no_attributes: !attrs, significant_changes_only: !!sig }).catch(() => ({}));
+  }
+  _evs(arr) {
+    const out = [];
+    (arr || []).forEach((e) => {
+      const ts = e.lu != null ? e.lu * 1000 : e.lc != null ? e.lc * 1000 : Date.parse(e.last_updated || e.last_changed);
+      if (!isFinite(ts)) return;
+      out.push([ts, e.s != null ? e.s : e.state, e.a || e.attributes || {}]);
+    });
+    out.sort((a, b) => a[0] - b[0]);
+    return out;
+  }
+  // από πού ξέρουμε ότι «καίει» (ίδιος κανόνας με την κάρτα)
+  _burnSrc() {
+    const c = this._config || {}, S = this._hass ? this._hass.states : {};
+    if (c.burner_entity && S[c.burner_entity]) {
+      const st = S[c.burner_entity].state;
+      if (st !== "unavailable" && st !== "unknown") return { real: true, b: c.burner_entity };
+    }
+    const o = { real: false };
+    if (c.relay6) o.r6 = c.relay6;
+    if (c.relay7) o.r7 = c.relay7;
+    if (c.demand_entity) o.dem = c.demand_entity;
+    else if (c.climate_entity && S[c.climate_entity]) o.cl = c.climate_entity;
+    if (!o.dem && !o.cl && !o.r7) return null;
+    return o;
+  }
+  // χρονολόγιο [[ώρα, καίει(true/false)], ...] — null αν δεν υπάρχει πηγή
+  _burnTimeline(a, b) {
+    const src = this._burnSrc(), c = this._config || {};
+    if (!src) return Promise.resolve(null);
+    const keys = ["b", "r6", "r7", "dem", "cl"].filter((k) => src[k]);
+    const plain = keys.filter((k) => k !== "cl").map((k) => src[k]);
+    const attr = src.cl ? [src.cl] : [];
+    return Promise.all([this._hq(plain, a, b, false, false), this._hq(attr, a, b, true, false)]).then((res) => {
+      const raw = Object.assign({}, res[0], res[1]);
+      const th = parseFloat(c.burner_on_above), thr = isNaN(th) ? 100 : th;
+      const ev = [];
+      let first = null;
+      keys.forEach((k) => {
+        this._evs(raw[src[k]]).forEach((e) => {
+          let v;
+          const s = e[1];
+          if (k === "b") { const n = parseFloat(s); v = !isNaN(n) ? n > thr : ["on", "heat", "heating", "true", "burning"].indexOf(String(s).toLowerCase()) >= 0; }
+          else if (k === "cl") {
+            const at = e[2] || {};
+            if (s === "off" || s === "unavailable" || s === "unknown") v = false;
+            else if (at.hvac_action === "heating") v = true;
+            else if (at.hvac_action === "idle" || at.hvac_action === "off") v = false;
+            else v = at.current_temperature != null && at.temperature != null && Number(at.current_temperature) < Number(at.temperature);
+          } else v = s === "on";
+          ev.push([e[0], k, v]);
+          if (first === null || e[0] < first) first = e[0];
+        });
+      });
+      ev.sort((x, y) => x[0] - y[0]);
+      const cur = {}, tl = [];
+      ev.forEach((e) => {
+        cur[e[1]] = e[2];
+        const on = src.real ? !!cur.b : ((!!cur.dem || !!cur.cl) && (src.r6 ? !!cur.r6 : true)) || !!cur.r7;
+        if (!tl.length || tl[tl.length - 1][1] !== on) tl.push([e[0], on]);
+      });
+      return { tl: tl, first: first };
+    }).catch(() => null);
+  }
+  // ώρες / ανάμματα ανά ημέρα για [a,b]
+  _tlStats(tl, a, b) {
+    const days = [];
+    const d0 = new Date(a);
+    let t = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()).getTime();
+    while (t < b) {
+      const d = new Date(t);
+      const nx = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+      days.push({ t0: t, t1: nx, h: 0, ign: 0 });
+      t = nx;
+    }
+    for (let i = 0; i < tl.length; i++) {
+      const ts = tl[i][0], on = tl[i][1], nxt = i + 1 < tl.length ? tl[i + 1][0] : b;
+      if (on) {
+        const s = Math.max(ts, a), e = Math.min(nxt, b);
+        if (e > s) days.forEach((d) => { const x0 = Math.max(s, d.t0), x1 = Math.min(e, d.t1); if (x1 > x0) d.h += (x1 - x0) / 3600000; });
+        if (i > 0 && !tl[i - 1][1] && ts >= a && ts < b) days.forEach((d) => { if (ts >= d.t0 && ts < d.t1) d.ign++; });
+      }
+    }
+    return days;
+  }
+  _hMax() {
+    const v = parseFloat((this._config || {}).burner_max_hours);
+    return isNaN(v) ? 6 : Math.max(0, Math.min(48, v));
+  }
+  // πόσες φορές άναψε την τελευταία ώρα + πόσες ώρες δουλεύει συνεχώς (ανανέωση κάθε 5 λεπτά)
+  _cycLoad() {
+    const c = this._config || {};
+    const lim = parseFloat(c.cycles_per_hour), m = isNaN(lim) ? 5 : lim, hm = this._hMax();
+    if ((!(m > 0) && !(hm > 0)) || !this._hass || !this._hass.callWS || this._cycBusy) return;
+    const now = Date.now();
+    if (now - (this._cycAt || 0) < 300000) return;
+    if (!this._burnSrc()) return;
+    this._cycBusy = true;
+    this._cycAt = now;
+    const span = Math.min(48, Math.max(1, hm > 0 ? hm + 1 : 1)) * 3600000;
+    this._burnTimeline(now - span, now).then((r) => {
+      this._cycBusy = false;
+      if (!r) return;
+      const n = this._tlStats(r.tl, now - 3600000, now).reduce((s, d) => s + d.ign, 0);
+      const last = r.tl.length ? r.tl[r.tl.length - 1] : null;
+      const hrs = last && last[1] ? (now - last[0]) / 3600000 : 0;
+      const was = !!this._cyc && ((m > 0 && this._cyc.n > m) || (hm > 0 && this._cyc.hrs > hm));
+      this._cyc = { n: n, hrs: hrs, at: now };
+      const is = (m > 0 && n > m) || (hm > 0 && hrs > hm);
+      if (is !== was) { this._sig = null; this._render(); }
+    }).catch(() => { this._cycBusy = false; });
+  }
+  // ημέρες που φτάνει το πετρέλαιο: από την πραγματική χρήση των τελευταίων N ημερών (ανανέωση κάθε 30 λεπτά)
+  _odW() {
+    const n = parseFloat((this._config || {}).oil_days_window);
+    return isNaN(n) ? 14 : Math.max(0, Math.min(60, Math.round(n)));
+  }
+  _oilDaysLoad(oil) {
+    const w = this._odW();
+    if (!(w > 0) || !oil || !(oil.gph > 0) || !this._hass || !this._hass.callWS || this._odBusy) return;
+    const now = Date.now();
+    if (now - (this._odAt || 0) < 1800000) return;
+    if (!this._burnSrc()) return;
+    this._odBusy = true;
+    this._odAt = now;
+    const a = now - w * 86400000;
+    this._burnTimeline(a, now).then((r) => {
+      this._odBusy = false;
+      if (!r || r.first === null) return;
+      const from = Math.max(a, r.first), days = (now - from) / 86400000;
+      if (days < 1) return;
+      const hrs = this._tlStats(r.tl, from, now).reduce((s, d) => s + d.h, 0);
+      this._od = { hpd: hrs / days, days: days, at: now };
+      this._sig = null; this._render();
+    }).catch(() => { this._odBusy = false; });
+  }
+  _xtra(V) {
+    const c = this._config || {}, S = this._hass ? this._hass.states : {}, out = [];
+    const add = (id, l, col) => { if (!id || !S[id]) return; const v = parseFloat(S[id].state); out.push({ l: l, v: isFinite(v) ? v : null, col: col }); };
+    add(c.box_boiler, V.boiler, "#ffb347");
+    add(c.box_radiators, V.rads, "#ffb347");
+    add(c.box_floor, V.floor, "#ffb347");
+    add(c.flue_entity, V.flue, "#ff7a45");
+    return out;
+  }
+  _dayMeans(id, a, b) {
+    if (!id || !this._hass || !this._hass.callWS || !this._hass.states[id]) return Promise.resolve(null);
+    const dk = (t) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+    const fromHist = () => this._hq([id], a, b, false, true).then((raw) => {
+      const sum = {}, cnt = {};
+      this._evs(raw[id]).forEach((e) => { const v = parseFloat(e[1]); if (!isFinite(v)) return; const k = dk(e[0]); sum[k] = (sum[k] || 0) + v; cnt[k] = (cnt[k] || 0) + 1; });
+      const o = {};
+      Object.keys(sum).forEach((k) => (o[k] = sum[k] / cnt[k]));
+      return o;
+    });
+    return this._hass.callWS({ type: "recorder/statistics_during_period", start_time: new Date(a).toISOString(), end_time: new Date(b).toISOString(), statistic_ids: [id], period: "day", types: ["mean"] }).then((res) => {
+      const arr = res && res[id], o = {};
+      let n = 0;
+      (arr || []).forEach((e) => {
+        const v = parseFloat(e.mean), t = typeof e.start === "number" ? e.start : Date.parse(e.start);
+        if (!isFinite(v) || !isFinite(t)) return;
+        o[dk(t + 3600000)] = v; n++;
+      });
+      return n ? o : fromHist();
+    }).catch(() => fromHist()).catch(() => null);
+  }
+  _winOpen(kind, extra) {
+    if (!this._hass) return;
+    this._popClose();
+    this._mw = { kind: kind, tab: "cur", trv: extra };
+    const h = document.createElement("div");
+    h.style.cssText = "position:fixed;inset:0;z-index:2147483000";
+    h.attachShadow({ mode: "open" });
+    document.body.appendChild(h);
+    this._popHost = h;
+    this._mwHost = h;
+    this._popKey = (e) => { if (e.key === "Escape") this._popClose(); };
+    window.addEventListener("keydown", this._popKey);
+    if (kind === "month") this._moLoad("cur");
+    if (kind === "cmp") this._cmpLoad();
+    this._winDraw();
+  }
+  _moLoad(tab) {
+    const c = this._config || {}, now = new Date(), y = now.getFullYear(), m = now.getMonth();
+    let a, b;
+    if (tab === "prev") { a = new Date(y, m - 1, 1); b = new Date(y, m, 1); }
+    else if (tab === "last") { a = new Date(y - 1, m, 1); b = new Date(y - 1, m + 1, 1); }
+    else { a = new Date(y, m, 1); b = now; }
+    this._mo = this._mo || {};
+    const old = this._mo[tab];
+    if (old && (old.busy || Date.now() - old.at < 600000)) return;
+    const rec = { busy: true, at: Date.now(), a: a.getTime(), b: b.getTime() };
+    this._mo[tab] = rec;
+    const host = this._mwHost;
+    Promise.all([this._burnTimeline(rec.a, rec.b), this._dayMeans(c.outdoor_temp, rec.a, rec.b), this._dayMeans(c.flue_entity, rec.a, rec.b)]).then((r) => {
+      rec.tl = r[0]; rec.out = r[1]; rec.flue = r[2]; rec.busy = false; rec.at = Date.now();
+      if (this._mwHost === host) this._winDraw();
+    }).catch(() => {
+      rec.busy = false; rec.err = true; rec.at = 0;
+      if (this._mwHost === host) this._winDraw();
+    });
+  }
+  _winDraw() {
+    const sr = this._popHost && this._popHost === this._mwHost && this._popHost.shadowRoot;
+    if (!sr || !this._mw) return;
+    const c = this._config || {}, S = this._hass.states, V = lfcV(this._hass).t;
+    const old = sr.querySelector(".ov"), keep = old ? old.scrollTop : 0;
+    let title = "", inner = "", acts = "";
+    const f1 = (v, d) => (v === null || v === undefined || !isFinite(v) ? "--" : v.toFixed(d));
+    if (this._mw.kind === "month") {
+      title = V.moTitle;
+      const tab = this._mw.tab, rec = (this._mo || {})[tab];
+      inner = `<div class="tabs">${[["cur", V.tabCur], ["prev", V.tabPrev], ["last", V.tabLast]].map((x) => `<span class="chip ${x[0] === tab ? "a" : ""}" data-tab="${x[0]}">${x[1]}</span>`).join("")}</div>`;
+      if (!rec || rec.busy) inner += `<div class="fh" style="margin-top:16px">${V.loading}</div>`;
+      else if (rec.err) inner += `<div class="note">${V.nodata}</div>`;
+      else if (!rec.tl) inner += `<div class="note">${V.noSrc}</div>`;
+      else {
+        const now = Date.now(), end = Math.min(rec.b, now), first = rec.tl.first;
+        const days = this._tlStats(rec.tl.tl, rec.a, end);
+        const gphId = "input_number.hestia_oil_gph";
+        const gph = S[gphId] ? this._compNum(gphId, 0) : 0;
+        const avgP = parseFloat(this._st("input_number.hestia_oil_avg_price"));
+        const bs = parseFloat(c.degree_day_base), base = isNaN(bs) ? 18 : bs;
+        days.forEach((d) => {
+          d.has = first !== null && d.t1 > first;
+          d.L = gph > 0 ? d.h * gph * 3.785 : null;
+          const o = rec.out ? rec.out[d.t0] : null;
+          d.o = o === undefined || o === null ? null : o;
+          d.dd = d.o === null ? null : Math.max(0, base - d.o);
+          const fl = rec.flue ? rec.flue[d.t0] : null;
+          d.f = fl === undefined || fl === null ? null : fl;
+        });
+        const hv = days.filter((d) => d.has);
+        if (!hv.length) inner += `<div class="note">${V.nodata}</div>`;
+        else {
+          const H = hv.reduce((s, d) => s + d.h, 0), I = hv.reduce((s, d) => s + d.ign, 0);
+          const L = gph > 0 ? hv.reduce((s, d) => s + d.L, 0) : null;
+          const dd = hv.filter((d) => d.dd !== null);
+          const sumDD = dd.reduce((s, d) => s + d.dd, 0), sumLd = dd.reduce((s, d) => s + (d.L || 0), 0);
+          const fv = days.filter((d) => d.f !== null);
+          const tiles = [[V.hours, f1(H, 1) + " h"], [V.ign, String(I)]];
+          if (L !== null) tiles.push([V.litres, f1(L, 0) + " L"]);
+          if (L !== null && sumDD > 0) tiles.push([V.lpdd, f1(sumLd / sumDD, 2)]);
+          if (L !== null && isFinite(avgP) && avgP > 0) tiles.push([V.cost, f1(L * avgP, 2) + " €"]);
+          if (fv.length) tiles.push([V.fAvg, f1(fv.reduce((s, d) => s + d.f, 0) / fv.length, 0) + " °C"]);
+          inner += `<div class="tl">${tiles.map((t) => `<div class="tile"><small>${t[0]}</small><b>${t[1]}</b></div>`).join("")}</div>`;
+          // γράφημα
+          const W = 640, HH = 220, a0 = 46, a1 = W - 44, b0 = 18, b1 = HH - 30, n = days.length, bw = (a1 - a0) / n;
+          const val = (d) => (gph > 0 ? d.L : d.h);
+          let mx = Math.max.apply(null, hv.map(val).concat([0.0001]));
+          mx = mx * 1.1;
+          const Y = (v) => b1 - (v / mx) * (b1 - b0);
+          const od = days.filter((d) => d.o !== null);
+          let omin = 0, omax = 1;
+          if (od.length) { omin = Math.floor(Math.min.apply(null, od.map((d) => d.o))); omax = Math.ceil(Math.max.apply(null, od.map((d) => d.o))); if (omax - omin < 4) omax = omin + 4; }
+          const YO = (v) => b1 - ((v - omin) / (omax - omin)) * (b1 - b0);
+          let sv = `<rect x="0" y="0" width="${W}" height="${HH}" rx="14" fill="rgba(255,255,255,.05)" stroke="rgba(255,200,150,.2)"/><line x1="${a0}" y1="${b1}" x2="${a1}" y2="${b1}" stroke="#7a5238" stroke-width="2"/>`;
+          days.forEach((d, i) => {
+            if (!d.has) return;
+            const v = val(d), y = Y(v);
+            sv += `<rect x="${(a0 + i * bw + bw * 0.15).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * 0.7).toFixed(1)}" height="${Math.max(0, b1 - y).toFixed(1)}" rx="2" fill="#ff7a45" fill-opacity=".85"/>`;
+          });
+          if (od.length) {
+            const pts = []; days.forEach((d, i) => { if (d.o !== null) pts.push((a0 + i * bw + bw / 2).toFixed(1) + "," + YO(d.o).toFixed(1)); });
+            sv += `<polyline points="${pts.join(" ")}" fill="none" stroke="#38b6ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+            sv += `<text x="${a1 + 6}" y="${b0 + 6}" fill="#38b6ff" font-size="12">${omax}°</text><text x="${a1 + 6}" y="${b1}" fill="#38b6ff" font-size="12">${omin}°</text>`;
+          }
+          sv += `<text x="${a0 - 6}" y="${b0 + 6}" text-anchor="end" fill="#b9917a" font-size="12">${f1(mx / 1.1, mx > 20 ? 0 : 1)}</text><text x="${a0 - 6}" y="${b1}" text-anchor="end" fill="#b9917a" font-size="12">0</text>`;
+          [0, Math.round((n - 1) / 2), n - 1].forEach((i, k) => {
+            if (!days[i]) return;
+            const dt = new Date(days[i].t0);
+            sv += `<text x="${(a0 + i * bw + bw / 2).toFixed(1)}" y="${HH - 8}" text-anchor="${k === 0 ? "start" : k === 2 ? "end" : "middle"}" fill="#b9917a" font-size="12">${dt.getDate()}/${dt.getMonth() + 1}</text>`;
+          });
+          this._mwD = days; this._mwG = { a0: a0, bw: bw, W: W, gph: gph };
+          inner += `<div class="mw"><svg class="mvg" viewBox="0 0 ${W} ${HH}">${sv}<line class="mcur" x1="0" x2="0" y1="${b0}" y2="${b1}" stroke="#ffd2a6" stroke-width="1.5" stroke-dasharray="4 3" style="display:none"/><rect class="mhit" x="${a0}" y="0" width="${a1 - a0}" height="${HH}" fill="transparent"/></svg><div class="mtip"></div></div><div class="lg"><span><i style="background:#ff7a45"></i>${gph > 0 ? V.chartL : V.chartH}</span>${od.length ? `<span><i style="background:#38b6ff"></i>${V.outL}</span>` : ""}</div>`;
+          if (fv.length >= 2) {
+            const H2 = 120, fmin = Math.floor(Math.min.apply(null, fv.map((d) => d.f))), fmax0 = Math.ceil(Math.max.apply(null, fv.map((d) => d.f))), fmax = fmax0 - fmin < 10 ? fmin + 10 : fmax0;
+            const YF = (v) => H2 - 24 - ((v - fmin) / (fmax - fmin)) * (H2 - 24 - 14);
+            const pf = []; days.forEach((d, i) => { if (d.f !== null) pf.push((a0 + i * bw + bw / 2).toFixed(1) + "," + YF(d.f).toFixed(1)); });
+            inner += `<div class="fh" style="margin-top:12px">${V.flueL}</div><div class="mw"><svg class="mvg" style="margin-top:6px" viewBox="0 0 ${W} ${H2}"><rect x="0" y="0" width="${W}" height="${H2}" rx="14" fill="rgba(255,255,255,.05)" stroke="rgba(255,200,150,.2)"/><polyline points="${pf.join(" ")}" fill="none" stroke="#ff7a45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><text x="${a0 - 6}" y="20" text-anchor="end" fill="#b9917a" font-size="12">${fmax}</text><text x="${a0 - 6}" y="${H2 - 24}" text-anchor="end" fill="#b9917a" font-size="12">${fmin}</text><line class="mcur" x1="0" x2="0" y1="14" y2="${H2 - 24}" stroke="#ffd2a6" stroke-width="1.5" stroke-dasharray="4 3" style="display:none"/><rect class="mhit" x="${a0}" y="0" width="${a1 - a0}" height="${H2}" fill="transparent"/></svg><div class="mtip"></div></div>`;
+          }
+          const tot = days.filter((d) => d.t0 < now).length;
+          if (hv.length < tot) inner += `<div class="note">${V.partial.replace("{n}", String(hv.length)).replace("{m}", String(tot))}</div>`;
+        }
+      }
+    } else if (this._mw.kind === "cmp") {
+      title = V.cmpTitle;
+      inner += this._cmpInner(V, f1);
+    } else if (this._mw.kind === "trv") {
+      const P = LFC_PT[lfcLang(this._hass)] || LFC_PT.en, mw = this._mw;
+      const r = this._rooms().filter((x) => x.i === mw.trv)[0], tid = r && r.tv ? r.tv.id : null, st = tid ? S[tid] : null;
+      title = V.trvTitle + (r ? " · " + r.name : "");
+      if (!st) inner = `<div class="note">${V.trvNone}</div>`;
+      else {
+        const a = st.attributes || {};
+        const stp = parseFloat(a.target_temp_step) || parseFloat(a.target_temperature_step) || 0.5;
+        const lo = isFinite(parseFloat(a.min_temp)) ? parseFloat(a.min_temp) : 5, hi = isFinite(parseFloat(a.max_temp)) ? parseFloat(a.max_temp) : 35;
+        const cur = parseFloat(a.temperature), now = parseFloat(a.current_temperature), bat = parseFloat(a.battery != null ? a.battery : a.battery_level);
+        if (mw.pend === undefined) mw.pend = isNaN(cur) ? null : cur;
+        if (mw.pm === undefined) mw.pm = st.state;
+        mw.stp = stp; mw.lo = lo; mw.hi = hi; mw.tid = tid; mw.cur = isNaN(cur) ? null : cur;
+        const dec = (String(stp).split(".")[1] || "").length;
+        const modes = (Array.isArray(a.hvac_modes) ? a.hvac_modes : []).filter((m) => m !== "unavailable");
+        const changed = mw.pend !== null && mw.cur !== null && Math.abs(mw.pend - mw.cur) > 1e-9;
+        const sb = this._sib(tid), gv = (e) => (e && S[e] && isFinite(parseFloat(S[e].state)) ? parseFloat(S[e].state) : null);
+        const tiles = [];
+        if (r && r.rs) tiles.push([V.trvRoom, f1(r.t, 1) + " °C"]);
+        tiles.push([V.trvNow, isNaN(now) ? "--" : f1(now, 1) + " °C"], [V.trvAct, a.hvac_action ? (V.trvActs[a.hvac_action] || a.hvac_action) : "--"]);
+        const bv = gv(sb && sb.bat) !== null ? gv(sb.bat) : bat;
+        if (bv !== null && !isNaN(bv)) tiles.push([V.trvBat, Math.round(bv) + " %"]);
+        if (gv(sb && sb.open) !== null) tiles.push([V.trvOpen, Math.round(gv(sb.open)) + " %"]);
+        if (gv(sb && sb.close) !== null) tiles.push([V.trvClose, Math.round(gv(sb.close)) + " %"]);
+        if (sb && sb.win && S[sb.win]) tiles.push([V.trvWin, S[sb.win].state === "on" ? V.trvWinOn : V.trvWinOff]);
+        inner = `<div class="tl">${tiles.map((t) => `<div class="tile"><small>${t[0]}</small><b>${t[1]}</b></div>`).join("")}</div>`;
+        inner += `<div class="fr" style="margin-top:14px"><div class="fl">${V.trvTarget}</div><div class="pm" data-tv="-1">−</div><div class="fv ${changed ? "ch" : ""}">${mw.pend === null ? "--" : mw.pend.toFixed(dec) + " °C"}</div><div class="pm" data-tv="1">+</div></div>`;
+        if (modes.length) inner += `<div class="fh" style="margin-top:14px">${V.trvModeL}</div><div class="tabs">${modes.map((m) => `<span class="chip ${m === mw.pm ? "a" : ""}" data-tm="${lfcEsc(m)}">${V.trvModes[m] || lfcEsc(m)}</span>`).join("")}</div>`;
+        acts = `<div class="bn cn" id="cn">${P.cancel}</div><div class="bn ok" id="tvok">${P.apply}</div>`;
+      }
+    } else {
+      title = V.buyTitle;
+      const st = S["input_text.hestia_oil_history"], raw = st && st.state !== "unavailable" && st.state !== "unknown" ? String(st.state) : "";
+      const rows = raw.split(";").map((s) => {
+        const p = s.split("|"), d = p[0] || "";
+        if (!/^\d{6}$/.test(d)) return null;
+        return { t: new Date(2000 + parseInt(d.slice(0, 2), 10), parseInt(d.slice(2, 4), 10) - 1, parseInt(d.slice(4, 6), 10)).getTime(), L: parseFloat(p[1]), P: parseFloat(p[2]) };
+      }).filter((x) => x && isFinite(x.L) && isFinite(x.P));
+      if (!rows.length) inner += `<div class="note">${V.empty}</div>`;
+      else {
+        const now = new Date(), sy = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1, ss = new Date(sy, 6, 1).getTime();
+        const se = rows.filter((r) => r.t >= ss), sL = se.reduce((s, r) => s + r.L, 0), sE = se.reduce((s, r) => s + r.L * r.P, 0);
+        const dstr = (t) => { const d = new Date(t); return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getFullYear()).slice(2); };
+        inner += `<table class="tbl"><tr><th>${V.date}</th><th>${V.lit}</th><th>${V.price}</th><th>${V.sum}</th></tr>${rows.map((r) => `<tr><td>${dstr(r.t)}</td><td>${f1(r.L, 0)}</td><td>${f1(r.P, 3)}</td><td>${f1(r.L * r.P, 2)}</td></tr>`).join("")}<tr class="sum"><td>${V.season}</td><td>${f1(sL, 0)}</td><td>${sL > 0 ? f1(sE / sL, 3) : "--"}</td><td>${f1(sE, 2)}</td></tr></table><div class="fh" style="margin-top:10px">${V.buyNote}</div>`;
+        if (rows.length >= 2) {
+          const rs = rows.slice().sort((a, b) => a.t - b.t), W = 640, HH = 200, a0 = 58, a1 = W - 24, b0 = 30, b1 = HH - 32;
+          const tL = rs.reduce((q, r) => q + r.L, 0), tE = rs.reduce((q, r) => q + r.L * r.P, 0), av = tL > 0 ? tE / tL : null;
+          let pmin = Math.min.apply(null, rs.map((r) => r.P)), pmax = Math.max.apply(null, rs.map((r) => r.P));
+          if (av !== null) { pmin = Math.min(pmin, av); pmax = Math.max(pmax, av); }
+          const pad = Math.max((pmax - pmin) * 0.15, 0.01); pmin -= pad; pmax += pad;
+          const t0 = rs[0].t, t1 = rs[rs.length - 1].t, X = (t) => (t1 > t0 ? a0 + ((t - t0) / (t1 - t0)) * (a1 - a0) : (a0 + a1) / 2), Y = (v) => b1 - ((v - pmin) / (pmax - pmin)) * (b1 - b0);
+          const iMin = rs.reduce((k, r, i) => (r.P < rs[k].P ? i : k), 0), iMax = rs.reduce((k, r, i) => (r.P > rs[k].P ? i : k), 0);
+          let pv = `<rect x="0" y="0" width="${W}" height="${HH}" rx="14" fill="rgba(255,255,255,.05)" stroke="rgba(255,200,150,.2)"/><line x1="${a0}" y1="${b1}" x2="${a1}" y2="${b1}" stroke="#7a5238" stroke-width="2"/>`;
+          if (av !== null) pv += `<line x1="${a0}" y1="${Y(av).toFixed(1)}" x2="${a1}" y2="${Y(av).toFixed(1)}" stroke="#38b6ff" stroke-width="2" stroke-dasharray="6 5"/><text x="${a1}" y="${(Y(av) - 5).toFixed(1)}" text-anchor="end" fill="#38b6ff" font-size="12">${V.priceAvg} ${f1(av, 3)}</text>`;
+          pv += `<polyline points="${rs.map((r) => X(r.t).toFixed(1) + "," + Y(r.P).toFixed(1)).join(" ")}" fill="none" stroke="#ff7a45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+          rs.forEach((r, i) => {
+            const show = rs.length <= 8 || i === 0 || i === rs.length - 1 || i === iMin || i === iMax;
+            pv += `<circle cx="${X(r.t).toFixed(1)}" cy="${Y(r.P).toFixed(1)}" r="5" fill="#ffb347" stroke="#fff" stroke-width="1.5"/>`;
+            if (show) pv += `<text x="${X(r.t).toFixed(1)}" y="${(Y(r.P) - 10).toFixed(1)}" text-anchor="${i === 0 && rs.length > 1 ? "start" : i === rs.length - 1 ? "end" : "middle"}" fill="#ffd2a6" font-size="12" font-weight="700">${f1(r.P, 3)}</text>`;
+          });
+          pv += `<text x="${a0 - 6}" y="${b0 + 4}" text-anchor="end" fill="#b9917a" font-size="12">${f1(pmax, 2)}</text><text x="${a0 - 6}" y="${b1}" text-anchor="end" fill="#b9917a" font-size="12">${f1(pmin, 2)}</text>`;
+          pv += `<text x="${a0}" y="${HH - 8}" fill="#b9917a" font-size="12">${dstr(t0)}</text><text x="${a1}" y="${HH - 8}" text-anchor="end" fill="#b9917a" font-size="12">${dstr(t1)}</text>`;
+          inner += `<div class="fh" style="margin-top:16px">${V.priceT}</div><svg class="mvg" viewBox="0 0 ${W} ${HH}" style="margin-top:6px">${pv}</svg>`;
+        }
+      }
+    }
+    sr.innerHTML = lfcTone(`<style>${LFC_POPCSS}${LFC_V12CSS}</style>
+      <div class="ov"><div class="win" style="width:min(720px,96vw)">
+        <div class="hd"><b>${lfcEsc(title)}</b><span class="x" id="x">✕</span></div>
+        ${inner}
+        <div class="act">${acts || `<div class="bn cn" id="cn">${V.close}</div>`}</div>
+      </div></div>`, this._popAcc());
+    const ov = sr.querySelector(".ov"); ov.scrollTop = keep;
+    sr.querySelector("#x").addEventListener("click", () => this._popClose());
+    sr.querySelector("#cn").addEventListener("click", () => this._popClose());
+    ov.addEventListener("pointerdown", (e) => { if (e.target.classList.contains("ov")) this._popClose(); });
+    if (this._mw.kind === "trv") this._trvWire(sr);
+    sr.querySelectorAll("[data-tab]").forEach((el) => el.addEventListener("click", () => { this._mw.tab = el.getAttribute("data-tab"); this._moLoad(this._mw.tab); this._winDraw(); }));
+    if (this._mw.kind === "cmp") this._cmpWire(sr, V);
+    if (this._mw.kind === "month" && this._mwD) {
+      const G = this._mwG, D = this._mwD, T = V;
+      const ff = (v, d) => (v === null || v === undefined || !isFinite(v) ? "--" : v.toFixed(d));
+      sr.querySelectorAll(".mw").forEach((w) => {
+        const svg = w.querySelector("svg"), hit = w.querySelector(".mhit"), cur = w.querySelector(".mcur"), tip = w.querySelector(".mtip");
+        const hide = () => { cur.style.display = "none"; tip.style.display = "none"; };
+        const move = (e) => {
+          const r = svg.getBoundingClientRect(); if (!r.width) return;
+          const sc = r.width / G.W, xv = (e.clientX - r.left) / sc;
+          const i = Math.floor((xv - G.a0) / G.bw), d = D[i];
+          if (!d || !d.has) { hide(); return; }
+          const dt = new Date(d.t0), row = (k, v) => `<div class="r"><span>${k}</span><b>${v}</b></div>`;
+          let h = `<div class="d">${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${dt.getFullYear()}</div>`;
+          h += row(T.hours, ff(d.h, 1) + " h") + row(T.ign, String(d.ign));
+          if (d.L !== null) h += row(T.litres, ff(d.L, 1) + " L");
+          if (d.o !== null) h += row(T.outL, ff(d.o, 1) + " °C") + row(T.ddL, ff(d.dd, 1));
+          if (d.f !== null) h += row(T.flueL, ff(d.f, 0) + " °C");
+          tip.innerHTML = h; tip.style.display = "block";
+          const cx = (G.a0 + i * G.bw + G.bw / 2) * sc;
+          cur.setAttribute("x1", String(G.a0 + i * G.bw + G.bw / 2)); cur.setAttribute("x2", String(G.a0 + i * G.bw + G.bw / 2)); cur.style.display = "";
+          let left = cx + 14; if (left + tip.offsetWidth > r.width) left = cx - 14 - tip.offsetWidth;
+          tip.style.left = Math.max(0, left) + "px"; tip.style.top = "8px";
+        };
+        hit.addEventListener("pointermove", move); hit.addEventListener("pointerdown", move);
+        hit.addEventListener("pointerleave", hide); hit.addEventListener("pointercancel", hide);
+      });
+    }
+  }
+
+  // ---------- v1.3.0: κεφαλή καλοριφέρ (climate) ----------
+  _trvWire(sr) {
+    const mw = this._mw;
+    sr.querySelectorAll("[data-tv]").forEach((el) => el.addEventListener("click", () => {
+      if (mw.pend === null || mw.pend === undefined) return;
+      const d = parseFloat(el.getAttribute("data-tv")), dec = (String(mw.stp).split(".")[1] || "").length;
+      mw.pend = parseFloat(Math.min(mw.hi, Math.max(mw.lo, Math.round((mw.pend + d * mw.stp) / mw.stp) * mw.stp)).toFixed(dec));
+      this._winDraw();
+    }));
+    sr.querySelectorAll("[data-tm]").forEach((el) => el.addEventListener("click", () => { mw.pm = el.getAttribute("data-tm"); this._winDraw(); }));
+    const ok = sr.querySelector("#tvok");
+    if (ok) ok.addEventListener("click", () => {
+      const st = this._hass.states[mw.tid];
+      if (!st) { this._popClose(); return; }
+      const id = mw.tid, modeChanged = mw.pm !== st.state;
+      if (modeChanged) this._hass.callService("climate", "set_hvac_mode", { entity_id: id, hvac_mode: mw.pm });
+      const needT = mw.pm !== "off" && mw.pend !== null && mw.cur !== null && Math.abs(mw.pend - mw.cur) > 1e-9;
+      const setT = () => this._hass.callService("climate", "set_temperature", { entity_id: id, temperature: mw.pend });
+      if (needT) { if (modeChanged) setTimeout(setT, 800); else setT(); }
+      this._popClose();
+    });
+  }
+
+  // ---------- v1.2.0: σύγκριση σεζόν (κουμπί 📈) ----------
+  _climMeans(a, b) {
+    const id = (this._config || {}).climate_entity;
+    if (!id || !this._hass || !this._hass.states[id]) return Promise.resolve(null);
+    const dk = (t) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+    return this._hq([id], a, b, true, false).then((raw) => {
+      const sum = {}, cnt = {};
+      this._evs(raw[id]).forEach((e) => { const v = parseFloat((e[2] || {}).current_temperature); if (!isFinite(v)) return; const k = dk(e[0]); sum[k] = (sum[k] || 0) + v; cnt[k] = (cnt[k] || 0) + 1; });
+      const o = {};
+      Object.keys(sum).forEach((k) => (o[k] = sum[k] / cnt[k]));
+      return o;
+    }).catch(() => null);
+  }
+  _cmpLoad() {
+    const c = this._config || {}, now = new Date(), sy = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+    const a = new Date(sy - 1, 8, 1).getTime(), b = Date.now();
+    const old = this._cm;
+    if (old && (old.busy || b - old.at < 600000)) return;
+    const rec = (this._cm = { busy: true, at: b, a: a, sy: sy });
+    const host = this._mwHost, id = c.burner_hours_entity, S = this._hass.states;
+    const dk = (t) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+    const stat = id && S[id] && this._hass.callWS
+      ? this._hass.callWS({ type: "recorder/statistics_during_period", start_time: new Date(a).toISOString(), end_time: new Date(b).toISOString(), statistic_ids: [id], period: "day", types: ["change"] }).then((res) => {
+        const o = {};
+        let n = 0;
+        ((res && res[id]) || []).forEach((e) => {
+          const v = parseFloat(e.change), t = typeof e.start === "number" ? e.start : Date.parse(e.start);
+          if (isFinite(v) && v >= 0 && v <= 24.5 && isFinite(t)) { o[dk(t + 3600000)] = v; n++; }
+        });
+        return n ? o : null;
+      }).catch(() => null)
+      : Promise.resolve(null);
+    const t35 = Math.max(a, b - 35 * 86400000);
+    const room = c.chart_room_entity ? this._dayMeans(c.chart_room_entity, a, b) : this._climMeans(t35, b);
+    Promise.all([stat, this._burnTimeline(t35, b), this._dayMeans(c.outdoor_temp, a, b), room]).then((r) => {
+      const days = {}, tl = r[1];
+      if (tl) this._tlStats(tl.tl, t35, b).forEach((d) => { if (tl.first !== null && d.t1 > tl.first) days[d.t0] = d.h; });
+      if (r[0]) Object.keys(r[0]).forEach((k) => { days[k] = r[0][k]; });
+      rec.days = Object.keys(days).map((k) => ({ t0: Number(k), h: days[k], o: r[2] && r[2][k] != null ? r[2][k] : null, r: r[3] && r[3][k] != null ? r[3][k] : null }));
+      rec.stat = !!r[0]; rec.hasOut = !!(r[2] && Object.keys(r[2]).length);
+      rec.busy = false; rec.at = Date.now();
+      if (this._mwHost === host) this._winDraw();
+    }).catch(() => {
+      rec.busy = false; rec.err = true; rec.at = 0;
+      if (this._mwHost === host) this._winDraw();
+    });
+  }
+  _cmpInner(V, f1) {
+    const c = this._config || {}, rec = this._cm;
+    if (!rec || rec.busy) return `<div class="fh" style="margin-top:16px">${V.loading}</div>`;
+    if (rec.err || !rec.days || !rec.days.length) return `<div class="note">${V.cmpNone}</div>`;
+    const gph = this._hass.states["input_number.hestia_oil_gph"] ? this._compNum("input_number.hestia_oil_gph", 0) : 0;
+    const bs = parseFloat(c.degree_day_base), base = isNaN(bs) ? 18 : bs, useL = gph > 0;
+    const k = useL ? gph * 3.785 : 1, sy = rec.sy, nw = new Date(), lang = this._hass.language || "el";
+    const today = new Date(nw.getFullYear(), nw.getMonth(), nw.getDate()).getTime();
+    const cutPrev = new Date(nw.getFullYear() - 1, nw.getMonth(), nw.getDate()).getTime();
+    const seasonOf = (t) => { const d = new Date(t); return d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1; };
+    const D = rec.days.filter((d) => d.t0 < today).map((d) => ({ t0: d.t0, h: d.h, v: d.h * k, o: d.o, r: d.r, s: seasonOf(d.t0), dd: d.o === null ? null : Math.max(0, base - d.o) }));
+    let inner = "";
+    if (!rec.hasOut) return `<div class="note">${V.cmpNoOut}</div>`;
+    const agg = (arr) => {
+      const p = arr.filter((d) => d.dd !== null), sdd = p.reduce((s, d) => s + d.dd, 0), sv = p.reduce((s, d) => s + d.v, 0), sh = p.reduce((s, d) => s + d.h, 0);
+      const rr = arr.filter((d) => d.r !== null);
+      return { m: sdd >= 1 ? sv / sdd : null, sdd: sdd, sv: sv, sh: sh, r: rr.length ? rr.reduce((s, d) => s + d.r, 0) / rr.length : null, n: p.length };
+    };
+    const cur = agg(D.filter((d) => d.s === sy)), prv = agg(D.filter((d) => d.s === sy - 1 && d.t0 < cutPrev));
+    const un = useL ? V.uL : V.uH;
+    const tiles = [[V.cmpThis, cur.m === null ? "--" : f1(cur.m, 2)], [V.cmpPrev, prv.m === null ? "--" : f1(prv.m, 2)]];
+    if (cur.m !== null && prv.m !== null && prv.m > 0) { const pc = (cur.m / prv.m - 1) * 100; tiles.push([V.cmpDiff, (pc > 0 ? "+" : "") + f1(pc, 0) + " %"]); }
+    if (cur.r !== null) tiles.push([V.cmpInThis, f1(cur.r, 1) + " °C"]);
+    if (prv.r !== null) tiles.push([V.cmpInPrev, f1(prv.r, 1) + " °C"]);
+    inner += `<div class="fh" style="margin-top:10px">${un}</div><div class="tl">${tiles.map((t) => `<div class="tile"><small>${t[0]}</small><b>${t[1]}</b></div>`).join("")}</div>`;
+    // ---- ανά μήνα (σεζόν Σεπ–Αύγ) ----
+    const order = [8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7], items = [];
+    order.forEach((m) => {
+      const yy = m >= 8 ? sy : sy + 1, py = yy - 1;
+      const pick = (y) => agg(D.filter((d) => { const dt = new Date(d.t0); return dt.getMonth() === m && dt.getFullYear() === y; }));
+      const A = pick(yy), B = pick(py);
+      if (A.sdd < 10) A.m = null;
+      if (B.sdd < 10) B.m = null;
+      if (A.m !== null || B.m !== null) items.push({ m: m, A: A, B: B, lab: new Date(2000, m, 1).toLocaleDateString(lang, { month: "short" }) });
+    });
+    this._cmG = { bars: null, sc: null };
+    if (items.length) {
+      const W = 640, HH = 240, a0 = 46, a1 = W - 40, b0 = 22, b1 = HH - 32, n = items.length, gw = (a1 - a0) / n, bw = Math.min(30, gw * 0.34);
+      const mx = Math.max.apply(null, items.map((i) => Math.max(i.A.m || 0, i.B.m || 0)).concat([0.0001])) * 1.15;
+      const Y = (v) => b1 - (v / mx) * (b1 - b0);
+      let sv = `<rect x="0" y="0" width="${W}" height="${HH}" rx="14" fill="rgba(255,255,255,.05)" stroke="rgba(255,200,150,.2)"/><line x1="${a0}" y1="${b1}" x2="${a1}" y2="${b1}" stroke="#7a5238" stroke-width="2"/>`;
+      items.forEach((it, i) => {
+        const cx = a0 + i * gw + gw / 2;
+        if (it.B.m !== null) sv += `<rect x="${(cx - bw - 1).toFixed(1)}" y="${Y(it.B.m).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, b1 - Y(it.B.m)).toFixed(1)}" rx="3" fill="#38b6ff" fill-opacity=".8"/>`;
+        if (it.A.m !== null) sv += `<rect x="${(cx + 1).toFixed(1)}" y="${Y(it.A.m).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, b1 - Y(it.A.m)).toFixed(1)}" rx="3" fill="#ff7a45" fill-opacity=".9"/>`;
+        sv += `<text x="${cx.toFixed(1)}" y="${HH - 10}" text-anchor="middle" fill="#b9917a" font-size="12">${it.lab}</text>`;
+      });
+      const rv = items.map((i) => i.A.r).filter((v) => v !== null);
+      if (rv.length) {
+        const rmin = Math.floor(Math.min.apply(null, rv) - 1), rmax = Math.max(rmin + 4, Math.ceil(Math.max.apply(null, rv) + 1)), YR = (v) => b1 - ((v - rmin) / (rmax - rmin)) * (b1 - b0);
+        const pts = []; items.forEach((it, i) => { if (it.A.r !== null) pts.push((a0 + i * gw + gw / 2).toFixed(1) + "," + YR(it.A.r).toFixed(1)); });
+        sv += `<polyline points="${pts.join(" ")}" fill="none" stroke="#5cff9a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` + pts.map((p) => `<circle cx="${p.split(",")[0]}" cy="${p.split(",")[1]}" r="4" fill="#5cff9a"/>`).join("");
+        sv += `<text x="${a1 + 6}" y="${b0 + 6}" fill="#5cff9a" font-size="12">${rmax}°</text><text x="${a1 + 6}" y="${b1}" fill="#5cff9a" font-size="12">${rmin}°</text>`;
+      }
+      sv += `<text x="${a0 - 6}" y="${b0 + 6}" text-anchor="end" fill="#b9917a" font-size="12">${f1(mx / 1.15, 1)}</text><text x="${a0 - 6}" y="${b1}" text-anchor="end" fill="#b9917a" font-size="12">0</text>`;
+      this._cmG.bars = { a0: a0, gw: gw, W: W, items: items };
+      inner += `<div class="fh" style="margin-top:14px">${V.monthsT}</div><div class="mw" data-k="bars"><svg class="mvg" viewBox="0 0 ${W} ${HH}">${sv}<line class="mcur" x1="0" x2="0" y1="${b0}" y2="${b1}" stroke="#ffd2a6" stroke-width="1.5" stroke-dasharray="4 3" style="display:none"/><rect class="mhit" x="${a0}" y="0" width="${a1 - a0}" height="${HH}" fill="transparent"/></svg><div class="mtip"></div></div>`;
+      inner += `<div class="lg"><span><i style="background:#ff7a45"></i>${V.sThis}</span><span><i style="background:#38b6ff"></i>${V.sPrev}</span>${rv.length ? `<span><i style="background:#5cff9a"></i>${V.inL}</span>` : ""}</div>`;
+    }
+    // ---- διασπορά: έξω θερμοκρασία → κατανάλωση ----
+    const P = D.filter((d) => d.o !== null && d.s >= sy - 1);
+    if (P.length >= 3) {
+      const W = 640, HH = 270, a0 = 46, a1 = W - 16, b0 = 16, b1 = HH - 34;
+      let xmin = Math.floor(Math.min.apply(null, P.map((d) => d.o))), xmax = Math.ceil(Math.max.apply(null, P.map((d) => d.o)));
+      if (xmax - xmin < 8) { xmax = xmin + 8; }
+      const ymx = Math.max.apply(null, P.map((d) => d.v).concat([0.0001])) * 1.1;
+      const X = (v) => a0 + ((v - xmin) / (xmax - xmin)) * (a1 - a0), Y = (v) => b1 - (v / ymx) * (b1 - b0);
+      let sv = `<defs><clipPath id="cpl"><rect x="${a0}" y="${b0}" width="${a1 - a0}" height="${b1 - b0}"/></clipPath></defs><rect x="0" y="0" width="${W}" height="${HH}" rx="14" fill="rgba(255,255,255,.05)" stroke="rgba(255,200,150,.2)"/><line x1="${a0}" y1="${b1}" x2="${a1}" y2="${b1}" stroke="#7a5238" stroke-width="2"/><line x1="${a0}" y1="${b0}" x2="${a0}" y2="${b1}" stroke="#7a5238" stroke-width="2"/>`;
+      for (let t = Math.ceil(xmin / 5) * 5; t <= xmax; t += 5) sv += `<line x1="${X(t).toFixed(1)}" y1="${b0}" x2="${X(t).toFixed(1)}" y2="${b1}" stroke="rgba(255,200,150,.1)"/><text x="${X(t).toFixed(1)}" y="${HH - 12}" text-anchor="middle" fill="#b9917a" font-size="12">${t}°</text>`;
+      sv += `<text x="${a0 - 6}" y="${b0 + 6}" text-anchor="end" fill="#b9917a" font-size="12">${f1(ymx / 1.1, ymx > 20 ? 0 : 1)}</text><text x="${a0 - 6}" y="${b1}" text-anchor="end" fill="#b9917a" font-size="12">0</text>`;
+      const reg = (arr, col) => {
+        if (arr.length < 6) return "";
+        const mxx = arr.reduce((s, d) => s + d.o, 0) / arr.length, myy = arr.reduce((s, d) => s + d.v, 0) / arr.length;
+        const sxx = arr.reduce((s, d) => s + (d.o - mxx) * (d.o - mxx), 0), sxy = arr.reduce((s, d) => s + (d.o - mxx) * (d.v - myy), 0);
+        if (sxx < 10) return "";
+        const bb = sxy / sxx, aa = myy - bb * mxx, lo = Math.min.apply(null, arr.map((d) => d.o)), hi = Math.max.apply(null, arr.map((d) => d.o));
+        return `<line clip-path="url(#cpl)" x1="${X(lo).toFixed(1)}" y1="${Y(aa + bb * lo).toFixed(1)}" x2="${X(hi).toFixed(1)}" y2="${Y(aa + bb * hi).toFixed(1)}" stroke="${col}" stroke-width="3" stroke-linecap="round" stroke-opacity=".95"/>`;
+      };
+      const pts = [];
+      [[sy - 1, "#38b6ff", 0.55], [sy, "#ff7a45", 0.85]].forEach((q) => {
+        P.filter((d) => d.s === q[0]).forEach((d) => { sv += `<circle cx="${X(d.o).toFixed(1)}" cy="${Y(d.v).toFixed(1)}" r="4.5" fill="${q[1]}" fill-opacity="${q[2]}"/>`; pts.push({ x: X(d.o), y: Y(d.v), d: d, s: q[0] }); });
+      });
+      sv += reg(P.filter((d) => d.s === sy - 1), "#7fd0ff") + reg(P.filter((d) => d.s === sy), "#ffb083");
+      this._cmG.sc = { W: W, pts: pts, sy: sy };
+      inner += `<div class="fh" style="margin-top:14px">${V.scT}</div><div class="mw" data-k="sc"><svg class="mvg" viewBox="0 0 ${W} ${HH}">${sv}<g class="mdot" style="display:none"><circle r="8" fill="none" stroke="#ffe9d6" stroke-width="2.5"/></g><rect class="mhit" x="${a0}" y="0" width="${a1 - a0}" height="${HH}" fill="transparent"/></svg><div class="mtip"></div></div>`;
+      inner += `<div class="lg"><span><i style="background:#ff7a45"></i>${V.sThis}</span><span><i style="background:#38b6ff"></i>${V.sPrev}</span></div><div class="fh">${V.scNote}</div>`;
+    }
+    if (!rec.stat) inner += `<div class="note">${V.cmpNoStat}</div>`;
+    return inner;
+  }
+  _cmpWire(sr, V) {
+    const G = this._cmG || {}, ff = (v, d) => (v === null || v === undefined || !isFinite(v) ? "--" : v.toFixed(d));
+    const gph = this._hass.states["input_number.hestia_oil_gph"] ? this._compNum("input_number.hestia_oil_gph", 0) : 0;
+    const lang = this._hass.language || "el";
+    sr.querySelectorAll(".mw").forEach((w) => {
+      const kind = w.getAttribute("data-k"), svg = w.querySelector("svg"), hit = w.querySelector(".mhit"), cur = w.querySelector(".mcur"), dot = w.querySelector(".mdot"), tip = w.querySelector(".mtip");
+      const hide = () => { if (cur) cur.style.display = "none"; if (dot) dot.style.display = "none"; tip.style.display = "none"; };
+      const place = (cx) => { const r = svg.getBoundingClientRect(); let left = cx + 14; if (left + tip.offsetWidth > r.width) left = cx - 14 - tip.offsetWidth; tip.style.left = Math.max(0, left) + "px"; tip.style.top = "8px"; };
+      const row = (k, v) => `<div class="r"><span>${k}</span><b>${v}</b></div>`;
+      const move = (e) => {
+        const r = svg.getBoundingClientRect(); if (!r.width) return;
+        const sc = r.width / (kind === "bars" ? G.bars.W : G.sc.W), xv = (e.clientX - r.left) / sc, yv = (e.clientY - r.top) / sc;
+        if (kind === "bars" && G.bars) {
+          const B = G.bars, i = Math.floor((xv - B.a0) / B.gw), it = B.items[i];
+          if (!it) { hide(); return; }
+          const sy = this._cm.sy, one = (x) => (x.m === null ? "--" : ff(x.m, 2));
+          let h = `<div class="d">${new Date(2000, it.m, 1).toLocaleDateString(lang, { month: "long" })}</div>`;
+          h += row(`<i style="background:#ff7a45;display:inline-block;width:9px;height:9px;border-radius:5px;margin-right:6px"></i>${sy}/${String(sy + 1).slice(2)}`, one(it.A));
+          if (it.A.m !== null) h += row(V.hours, ff(it.A.sh, 0) + " h") + row(V.ddL, ff(it.A.sdd, 0)) + (it.A.r !== null ? row(V.inL, ff(it.A.r, 1) + " °C") : "");
+          h += row(`<i style="background:#38b6ff;display:inline-block;width:9px;height:9px;border-radius:5px;margin-right:6px"></i>${sy - 1}/${String(sy).slice(2)}`, one(it.B));
+          if (it.B.m !== null) h += row(V.hours, ff(it.B.sh, 0) + " h") + row(V.ddL, ff(it.B.sdd, 0)) + (it.B.r !== null ? row(V.inL, ff(it.B.r, 1) + " °C") : "");
+          tip.innerHTML = h; tip.style.display = "block";
+          const cx = (B.a0 + i * B.gw + B.gw / 2);
+          cur.setAttribute("x1", String(cx)); cur.setAttribute("x2", String(cx)); cur.style.display = "";
+          place(cx * sc);
+        } else if (kind === "sc" && G.sc) {
+          let best = null, bd = 24 * 24;
+          G.sc.pts.forEach((p) => { const dd = (p.x - xv) * (p.x - xv) + (p.y - yv) * (p.y - yv); if (dd < bd) { bd = dd; best = p; } });
+          if (!best) { hide(); return; }
+          const d = best.d, dt = new Date(d.t0);
+          let h = `<div class="d">${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${dt.getFullYear()}</div>`;
+          h += row(V.outL, ff(d.o, 1) + " °C") + row(V.hours, ff(d.h, 1) + " h");
+          if (gph > 0) h += row(V.litres, ff(d.v, 1) + " L");
+          if (d.r !== null) h += row(V.inL, ff(d.r, 1) + " °C");
+          tip.innerHTML = h; tip.style.display = "block";
+          dot.setAttribute("transform", `translate(${best.x.toFixed(1)},${best.y.toFixed(1)})`); dot.style.display = "";
+          place(best.x * sc);
+        }
+      };
+      hit.addEventListener("pointermove", move); hit.addEventListener("pointerdown", move);
+      hit.addEventListener("pointerleave", hide); hit.addEventListener("pointercancel", hide);
+    });
+  }
+
+  // ---------- v1.2.0: χριστουγεννιάτικο θέμα (προαιρετικό, μόνο 1 Δεκ - 6 Ιαν) ----------
+  _xmasApply() {
+    const c = this._config || {}, d = new Date();
+    const inS = d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+    this._xon = c.christmas === true && inS;
+    const hc = this.shadowRoot.querySelector("ha-card");
+    if (!hc || !this._xon) return;
+    if (!this._xo) {
+      const o = document.createElement("div");
+      o.style.cssText = "position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5";
+      o.innerHTML = '<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas><div class="xg" style="position:absolute;left:0;top:0;width:100%;height:50px"></div><div style="position:absolute;left:0;right:0;bottom:0;height:16px;background:radial-gradient(36px 14px at 20px 16px,rgba(255,255,255,.95) 97%,transparent) 0 0/44px 16px repeat-x;filter:drop-shadow(0 -2px 5px rgba(255,255,255,.45))"></div>';
+      this._xo = o;
+      this._xcv = o.querySelector("canvas");
+    }
+    hc.style.position = "relative";
+    hc.appendChild(this._xo);
+    this._xresize(hc.clientWidth, hc.clientHeight);
+    if ((window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) || this._xoff) this._xdraw(0);
+    else this._xloop();
+  }
+  _xresize(W, H) {
+    if (!(W > 0 && H > 0) || (W === this._xw && H === this._xh)) return;
+    this._xw = W; this._xh = H;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      this._xcv.width = Math.max(1, Math.round(W * dpr)); this._xcv.height = Math.max(1, Math.round(H * dpr));
+      this._xdpr = dpr;
+      const n = Math.min(90, Math.max(20, Math.round((W * H) / 9000)));
+      this._xf = [];
+      for (let i = 0; i < n; i++) this._xf.push({ x: Math.random(), y: Math.random(), r: 1.2 + Math.random() * 2.8, v: 22 + Math.random() * 38, ph: Math.random() * 6.28, a: 0.4 + Math.random() * 0.55 });
+      // φωτάκια
+      const cols = ["#ff3b3b", "#ffd23b", "#3bd1ff", "#5cff7a", "#ff7ad9"], spans = Math.max(4, Math.round(W / 150)), sw = W / spans;
+      let p = "", b = "", k = 0;
+      for (let i = 0; i < spans; i++) {
+        const x0 = i * sw, x1 = x0 + sw;
+        p += (i ? "" : `M${x0},6 `) + `Q${(x0 + x1) / 2},34 ${x1},6 `;
+        for (let j = 1; j <= 4; j++) {
+          const t = j / 5, x = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * ((x0 + x1) / 2) + t * t * x1, y = (1 - t) * (1 - t) * 6 + 2 * (1 - t) * t * 34 + t * t * 6, col = cols[k++ % 5];
+          b += `<circle cx="${x.toFixed(1)}" cy="${(y + 11).toFixed(1)}" r="9" fill="${col}" opacity=".25"/><circle cx="${x.toFixed(1)}" cy="${(y + 11).toFixed(1)}" r="5" fill="${col}"><animate attributeName="opacity" values=".55;1;.55" dur="${(1.6 + (k % 5) * 0.35).toFixed(2)}s" begin="${((k % 7) * 0.3).toFixed(1)}s" repeatCount="indefinite"/></circle>`;
+        }
+      }
+      this._xo.querySelector(".xg").innerHTML = `<svg width="${W}" height="50" viewBox="0 0 ${W} 50"><path d="${p}" fill="none" stroke="#1f4a2a" stroke-width="3"/>${b}</svg>`;
+  }
+  _xdraw(dt) {
+    const cv = this._xcv; if (!cv) return;
+    if (cv.clientWidth > 0 && cv.clientHeight > 0 && (cv.clientWidth !== this._xw || cv.clientHeight !== this._xh)) this._xresize(cv.clientWidth, cv.clientHeight);
+    if (!this._xf) return;
+    const ctx = cv.getContext("2d"), W = cv.width, H = cv.height, dpr = this._xdpr || 1;
+    ctx.clearRect(0, 0, W, H);
+    this._xt = (this._xt || 0) + dt;
+    this._xf.forEach((f) => {
+      f.y += (f.v * dt) / 1000 / (this._xh || 1);
+      if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+      const x = (f.x + Math.sin(this._xt / 1500 + f.ph) * 0.006) * W, y = f.y * H;
+      ctx.beginPath(); ctx.arc(x, y, f.r * dpr, 0, 6.2832); ctx.fillStyle = "rgba(255,255,255," + f.a + ")"; ctx.fill();
+    });
+  }
+  _xloop() {
+    if (this._xl) return;
+    let last = performance.now(), cnt = 0, slow = 0;
+    const f = (t) => {
+      if (!this.isConnected || !this._xon) { this._xl = 0; return; }
+      const dt = Math.min(100, t - last); last = t;
+      this._xdraw(dt);
+      cnt++; if (dt > 45) slow++;
+      if (cnt >= 90) { if (slow > 45) { this._xoff = true; this._xl = 0; return; } cnt = 0; slow = 0; }
+      this._xl = requestAnimationFrame(f);
+    };
+    this._xl = requestAnimationFrame(f);
+  }
+
+  // ---------- v1.2.0: εφέ καιρού (προαιρετικά, χωριστά από τα Χριστούγεννα) ----------
+  _wxMode() {
+    const c = this._config || {};
+    if (c.weather_effects !== true) return null;
+    if (c.weather_effects_test && c.weather_effects_test !== "auto") return c.weather_effects_test;
+    const w = this._wx(true);
+    return w ? w.key : null;
+  }
+  _wxParams(k) {
+    const P = { dark: 0, rain: 0, snow: 0, fog: 0, flash: false, hail: false };
+    switch (k) {
+      case "partlycloudy": P.dark = 0.08; break;
+      case "cloudy": P.dark = 0.2; break;
+      case "rainy": P.dark = 0.2; P.rain = 1; break;
+      case "pouring": P.dark = 0.28; P.rain = 2; break;
+      case "hail": P.dark = 0.28; P.rain = 2; P.hail = true; break;
+      case "lightning": P.dark = 0.3; P.rain = 3; P.flash = true; break; // στα ελληνικά «καταιγίδα» = δυνατή βροχή + κεραυνοί
+      case "lightning-rainy": P.dark = 0.3; P.rain = 3; P.flash = true; break;
+      case "snowy": P.dark = 0.1; P.snow = 1; break;
+      case "snowy-rainy": P.dark = 0.14; P.snow = 1; P.rain = 1; break;
+      case "fog": P.fog = 1; P.dark = 0.06; break;
+      default: return null;
+    }
+    return P;
+  }
+  _wxApply() {
+    const hc = this.shadowRoot && this.shadowRoot.querySelector("ha-card");
+    const k = this._wxMode();
+    const P = k ? this._wxParams(k) : null;
+    if (P && P.snow && this._xon) P.snow = 0; // τα Χριστούγεννα ήδη ρίχνουν χιόνι
+    if (!hc || !P) {
+      if (this._wo && this._wo.parentNode) this._wo.parentNode.removeChild(this._wo);
+      this._wkey = ""; this._wP = null; this._wtok = (this._wtok || 0) + 1; clearTimeout(this._wfT); this._wfT = 0;
+      return;
+    }
+    if (!this._wo) {
+      const o = document.createElement("div");
+      o.style.cssText = "position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4;border-radius:inherit";
+      o.innerHTML = '<style>@keyframes wfog{0%,100%{transform:translateX(0)}50%{transform:translateX(-6%)}}@keyframes wfl{0%,100%{opacity:0}8%{opacity:.2}18%{opacity:.03}28%{opacity:.13}45%{opacity:0}}</style>'
+        + '<div class="wd" style="position:absolute;inset:0;background:#0b1422;opacity:0;transition:opacity 2.5s"></div>'
+        + '<div class="wg" style="position:absolute;inset:-5% -10%;opacity:0;transition:opacity 2.5s;background:radial-gradient(60% 40% at 25% 30%,rgba(210,220,230,.30),transparent 70%),radial-gradient(55% 45% at 75% 65%,rgba(210,220,230,.26),transparent 70%),radial-gradient(70% 30% at 50% 90%,rgba(220,228,236,.24),transparent 70%);animation:wfog 22s ease-in-out infinite"></div>'
+        + '<div class="wf" style="position:absolute;inset:0;background:#dfe9ff;opacity:0"></div>'
+        + '<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas>';
+      this._wo = o; this._wcv = o.querySelector("canvas");
+    }
+    if (this._wo.parentNode !== hc) { hc.style.position = "relative"; hc.appendChild(this._wo); this._wsz = ""; }
+    const key = JSON.stringify(P);
+    if (key !== this._wkey) {
+      this._wkey = key; this._wP = P; this._wsz = "";
+      this._wo.querySelector(".wd").style.opacity = String(P.dark);
+      this._wo.querySelector(".wg").style.opacity = P.fog ? "1" : "0";
+      const cx = this._wcv.getContext("2d"); cx.clearRect(0, 0, this._wcv.width, this._wcv.height);
+      clearTimeout(this._wfT); this._wfT = 0;
+    }
+    const still = (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) || this._woff;
+    if (P.flash && !still && !this._wfT) this._wFlash();
+    if ((P.rain || P.snow) && !still) this._wLoop(); else if (P.rain || P.snow) this._wDraw(0);
+  }
+  _wFlash() {
+    clearTimeout(this._wfT);
+    this._wfT = setTimeout(() => {
+      if (!this.isConnected || !this._wP || !this._wP.flash) { this._wfT = 0; return; }
+      const f = this._wo.querySelector(".wf"); f.style.animation = "none"; void f.offsetWidth; f.style.animation = "wfl .9s ease-out";
+      this._wFlash();
+    }, 9000 + Math.random() * 14000);
+  }
+  _wResize(W, H) {
+    const P = this._wP, dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    this._wsz = W + "x" + H; this._ww = W; this._wh = H; this._wdpr = dpr;
+    this._wcv.width = Math.max(1, Math.round(W * dpr)); this._wcv.height = Math.max(1, Math.round(H * dpr));
+    this._wr = []; this._ws = [];
+    if (P.rain) {
+      const n = Math.max(30, Math.min(320, Math.round((W * H) / (P.rain === 3 ? 3200 : P.rain === 2 ? 4200 : 9000))));
+      for (let i = 0; i < n; i++) this._wr.push({ x: Math.random() * W, y: Math.random() * H, l: 10 + Math.random() * 10, v: (P.rain === 3 ? 1050 : P.rain === 2 ? 900 : 650) + Math.random() * 300 });
+    }
+    if (P.snow) {
+      const n = Math.max(18, Math.min(80, Math.round((W * H) / 12000)));
+      for (let i = 0; i < n; i++) this._ws.push({ x: Math.random() * W, y: Math.random() * H, r: 1.2 + Math.random() * 2.2, v: 20 + Math.random() * 30, ph: Math.random() * 6.28 });
+    }
+  }
+  _wDraw(dt) {
+    const cv = this._wcv, P = this._wP; if (!cv || !P) return;
+    const W = cv.clientWidth, H = cv.clientHeight; if (!(W > 0 && H > 0)) return;
+    if (this._wsz !== W + "x" + H) this._wResize(W, H);
+    const ctx = cv.getContext("2d"), dpr = this._wdpr || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    this._wt = (this._wt || 0) + dt;
+    if (P.rain) {
+      ctx.strokeStyle = P.hail ? "rgba(255,255,255,.55)" : "rgba(180,205,255,.38)"; ctx.lineWidth = P.hail ? 2.2 : 1.1; ctx.lineCap = "round"; ctx.beginPath();
+      this._wr.forEach((d) => {
+        d.y += (d.v * dt) / 1000; d.x -= (d.v * 0.18 * dt) / 1000;
+        if (d.y > H + 20 || d.x < -20) { d.y = -d.l - Math.random() * 40; d.x = Math.random() * (W + 80); }
+        ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.l * 0.18, d.y - d.l);
+      });
+      ctx.stroke();
+    }
+    if (P.snow) {
+      ctx.fillStyle = "rgba(255,255,255,.75)";
+      this._ws.forEach((f) => {
+        f.y += (f.v * dt) / 1000;
+        if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
+        ctx.beginPath(); ctx.arc(f.x + Math.sin(this._wt / 1500 + f.ph) * 6, f.y, f.r, 0, 6.2832); ctx.fill();
+      });
+    }
+  }
+  _wLoop() {
+    const tok = (this._wtok = (this._wtok || 0) + 1);
+    let last = performance.now(), cnt = 0, slow = 0;
+    const f = (t) => {
+      if (tok !== this._wtok || !this.isConnected || !this._wP) return;
+      const dt = Math.min(100, t - last); last = t;
+      this._wDraw(dt);
+      cnt++; if (dt > 45) slow++;
+      if (cnt >= 90) { if (slow > 45) { this._woff = true; return; } cnt = 0; slow = 0; }
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  }
+
   getCardSize() {
     return 12;
   }
@@ -1248,9 +2372,9 @@ class HestiaFlowCard extends HTMLElement {
     this._render();
   }
   // Καιρός: το weather_entity της κάρτας, αλλιώς αυτόματα ο καιρός της περιοχής του Home Assistant (weather.home ή η πρώτη weather.*)
-  _wxId() {
+  _wxId(force) {
     const c = this._config || {};
-    if (c.show_weather === false || !this._hass) return null;
+    if ((c.show_weather === false && !force) || !this._hass) return null;
     const S = this._hass.states;
     if (c.weather_entity) return S[c.weather_entity] ? c.weather_entity : null;
     if (this._wxAuto && S[this._wxAuto]) return this._wxAuto;
@@ -1261,8 +2385,8 @@ class HestiaFlowCard extends HTMLElement {
     this._wxAuto = ids.indexOf("weather.home") >= 0 ? "weather.home" : ids.find((k) => /home/.test(k)) || ids[0] || null;
     return this._wxAuto;
   }
-  _wx() {
-    const id = this._wxId();
+  _wx(force) {
+    const id = this._wxId(force);
     if (!id) return null;
     let st = this._st(id);
     if (!st || !LFC_TR.en.wx[st]) return null;
@@ -1340,6 +2464,9 @@ class HestiaFlowCard extends HTMLElement {
     const cmp = !c.relay6 && !c.relay7 && !c.turbo_entity ? null : this._compVals(ufCurve); // no relay = the card cannot control the boiler, so no compensation panel
 
     const oil = this._oilVals();
+    const V12 = lfcV(this._hass).t;
+    const xt = this._xtra(V12);
+    const XH = xt.length ? 112 : 0;
     // ---------- προειδοποίηση εκκίνησης: καίει αλλά η εξαγωγή δεν φτάνει τη θερμοκρασία του κυκλοφορητή ----------
     const wmv = parseFloat(c.warn_minutes);
     const wMin = isNaN(wmv) ? 3 : Math.max(0, Math.min(5, wmv));
@@ -1358,13 +2485,16 @@ class HestiaFlowCard extends HTMLElement {
       else this._warnT = setTimeout(() => { this._sig = null; this._render(); }, left + 400);
     }
     this._chLoad();
+    this._cycLoad();
+    this._oilDaysLoad(oil);
     const GL = c.theme === "glass";
     const PT = LFC_PT[lang] || LFC_PT.en;
     const roomsL = this._rooms();
+    this._burning = burning;
     const alerts = c.show_alerts === false ? [] : this._alerts(PT, L, oil);
     const awayI = this._awayInfo(), awayOn = awayI.exists && awayI.on;
     this._heating = heating;
-    const sig = JSON.stringify([GL, roomsL, this._chRange, this._chAt, warnStart, warnMin, oil, this._schVals(), new Date().getMinutes(), cmp, wx ? wx.key + (wx.night ? "n" : "d") : "", ufBlocked, this._st(c.triodos_entity), this._st(c.triodos_uf_entity), selRad, selUf, lang, tTarget, circ, sp, room, c, heating, r6, r7, turbo, radFlow, ufFlow, boilFlow, burning, tOut, tSup, tRet, tBoi, alerts, awayOn]);
+    const sig = JSON.stringify([GL, roomsL, this._chRange, this._chAt, warnStart, warnMin, oil, this._schVals(), new Date().getMinutes(), cmp, wx ? wx.key + (wx.night ? "n" : "d") : "", ufBlocked, this._st(c.triodos_entity), this._st(c.triodos_uf_entity), selRad, selUf, lang, tTarget, circ, sp, room, c, heating, r6, r7, turbo, radFlow, ufFlow, boilFlow, burning, tOut, tSup, tRet, tBoi, alerts, awayOn, xt, this._od && this._od.hpd, this._odW()]);
     if (sig === this._sig) return;
     this._sig = sig;
 
@@ -1397,7 +2527,7 @@ class HestiaFlowCard extends HTMLElement {
     const SHe = schE ? (schE.mode === "5+2" ? 190 : 140) + Math.ceil(schE.n / 2) * 48 + 14 + 64 : 0;
     const chWant = c.show_chart !== false && !!this._chData && !!this._hass.callWS;
     const rightBase = (cmp ? CH - 8 : 0) + SHe;
-    const leftBase = (yc - 8) + (KH + 8) + (oil ? 302 : 0);
+    const leftBase = (yc - 8) + (KH + 8) + (oil ? 302 : 0) + XH;
     let CHHe = 0, oilEx = 0;
     if (chWant) {
       CHHe = Math.max(340, Math.min(560, leftBase - rightBase));
@@ -1485,9 +2615,9 @@ class HestiaFlowCard extends HTMLElement {
         <circle r="27" fill="url(#gMetal)" stroke="#0b0d10" stroke-width="3"/>
         <circle r="19" fill="#15181c"/>
         <g class="${circ && anyFlow ? "spin" : ""}" style="transform-box:fill-box;transform-origin:center">
-          <path d="M0 0 L-4 -17 A17 17 0 0 1 12 -12 Z" fill="${circ && anyFlow ? "#38d27a" : "#6b7280"}"/>
-          <path d="M0 0 L-4 -17 A17 17 0 0 1 12 -12 Z" fill="${circ && anyFlow ? "#38d27a" : "#6b7280"}" transform="rotate(120)"/>
-          <path d="M0 0 L-4 -17 A17 17 0 0 1 12 -12 Z" fill="${circ && anyFlow ? "#38d27a" : "#6b7280"}" transform="rotate(240)"/>
+          <path d="M0 0 L-4 -17 A17 17 0 0 1 12 -12 Z" fill="${circ && anyFlow ? "#38d27b" : "#6b7280"}"/>
+          <path d="M0 0 L-4 -17 A17 17 0 0 1 12 -12 Z" fill="${circ && anyFlow ? "#38d27b" : "#6b7280"}" transform="rotate(120)"/>
+          <path d="M0 0 L-4 -17 A17 17 0 0 1 12 -12 Z" fill="${circ && anyFlow ? "#38d27b" : "#6b7280"}" transform="rotate(240)"/>
         </g>
       </g>`;
 
@@ -1499,7 +2629,7 @@ class HestiaFlowCard extends HTMLElement {
       const te = c.triodos_entity ? this._st(c.triodos_entity) : undefined;
       if (te === "on" || te === "off") { toRad = te === "on"; toBoil = te === "off"; }
       const lbl = toRad && toBoil ? L.toBoth : toRad ? L.toRad : toBoil ? L.toBoil : "—";
-      const col = (on) => (on ? "#38d27a" : "#59616b");
+      const col = (on) => (on ? "#38d27b" : "#59616b");
       const tri = (up, on, dy, sc) => `<path d="M-8 6 L0 -9 L8 6 Z" fill="${col(on)}" transform="translate(0 ${dy}) scale(${sc}) rotate(${up ? 0 : 180})"/>`;
       const arrows = toRad && toBoil ? tri(true, true, -5, 0.75) + tri(false, true, 6, 0.75) : toBoil ? tri(true, true, 0, 1) : toRad ? tri(false, true, 0, 1) : tri(false, false, 0, 1);
       trio = `
@@ -1521,7 +2651,7 @@ class HestiaFlowCard extends HTMLElement {
       trio2 = `
         <g transform="translate(590 ${ufRow.y + 60})">
           <circle r="15" fill="url(#gMetal)" stroke="#0b0d10" stroke-width="3"/>
-          <path d="M-7 5 L0 -8 L7 5 Z" fill="${on ? "#38d27a" : "#59616b"}" transform="rotate(90)"/>
+          <path d="M-7 5 L0 -8 L7 5 Z" fill="${on ? "#38d27b" : "#59616b"}" transform="rotate(90)"/>
           <rect x="-46" y="16" width="92" height="42" rx="8" class="plate"/>
           <text x="0" y="31" text-anchor="middle" class="pt" style="font-size:10px">${L.trio2}</text>
           <text x="0" y="49" text-anchor="middle" class="pv" style="font-size:10px;fill:${on ? "#38d27a" : "#8b949e"}">${on ? L.toUf : "—"}</text>
@@ -1701,12 +2831,19 @@ class HestiaFlowCard extends HTMLElement {
       const py = yc + CH;                       // κορυφή του πάνελ
       const money = (v) => (v === null ? "--" : v.toFixed(2) + " €");
       const lowL = parseFloat(c.oil_low_liters), lowLim = isNaN(lowL) ? 100 : lowL;
-      let dLeft = null;
-      if (oil.stock !== null && oil.stock > 0 && oil.month > 0 && oil.avg > 0) {
-        const nw = new Date(), el = nw.getDate() - 1 + nw.getHours() / 24 + nw.getMinutes() / 1440;
-        const perDay = oil.month / oil.avg / Math.max(el, 1);
-        if (perDay > 0.5) dLeft = Math.round(oil.stock / perDay);
+      let dLeft = null, dDate = "";
+      if (oil.stock !== null && oil.stock > 0) {
+        if (this._odW() > 0 && this._od && this._od.hpd >= 0) {
+          const pd = this._od.hpd * oil.gph * 3.785;            // λίτρα την ημέρα από τις ώρες του καυστήρα
+          if (pd > 0.5) dLeft = Math.round(oil.stock / pd);
+        }
+        if (dLeft === null && oil.month > 0 && oil.avg > 0) {   // παλιά εκτίμηση από τον μήνα
+          const nw = new Date(), el = nw.getDate() - 1 + nw.getHours() / 24 + nw.getMinutes() / 1440;
+          const perDay = oil.month / oil.avg / Math.max(el, 1);
+          if (perDay > 0.5) dLeft = Math.round(oil.stock / perDay);
+        }
       }
+      if (dLeft !== null) { const dd = new Date(Date.now() + dLeft * 86400000); dDate = dd.getDate() + "/" + (dd.getMonth() + 1); }
       const stockBad = oil.stock !== null && lowLim > 0 && oil.stock > 0 && oil.stock < lowLim;
       const boxes = [
         { l: O.today, v: money(oil.today) },
@@ -1729,10 +2866,11 @@ class HestiaFlowCard extends HTMLElement {
       oilSvg = `
       <rect x="40" y="${py}" width="920" height="${OH - 20}" rx="18" fill="#0e1114" stroke="#3a4048" stroke-width="2"/>
       <text x="500" y="${py + 46}" text-anchor="middle" class="ctitle">${O.title}</text>
+      ${S["input_text.hestia_oil_history"] ? `<g class="hist-open" style="cursor:pointer"><rect x="800" y="${py + 14}" width="140" height="34" rx="10" fill="#13281d" stroke="#38d27a" stroke-width="2"/><text x="870" y="${py + 37}" text-anchor="middle" style="fill:#7dffb0;font:700 15px sans-serif">${V12.buys}</text></g>` : ""}
       ${boxSvg}
       <text x="60" y="${py + 192 + oilEx * 0.6}" class="label" style="font-size:15px;fill:#9aa4af">${O.nozzle}</text>
       ${stepper(oil.ids.gph, py + 187 + oilEx * 0.6, oil.gph, "", 2, 330, 470, 400)}
-      <text x="60" y="${py + 228 + oilEx * 0.6}" class="sub">${O.lph.replace("{x}", lph.toFixed(1))} · ${O.est}</text>
+      <text x="60" y="${py + 228 + oilEx * 0.6}" class="sub">${O.lph.replace("{x}", lph.toFixed(1))} · ${O.est}${dLeft !== null ? " · " + V12.daysLeft.replace("{d}", dDate) : ""}</text>
       <text x="510" y="${py + 192 + oilEx * 0.6}" class="label" style="font-size:15px;fill:#9aa4af">${O.buyL}</text>
       ${stepper(oil.ids.buyL, py + 187 + oilEx * 0.6, oil.buyL, " L", 0, 780, 920, 850)}
       <text x="510" y="${py + 228 + oilEx * 0.6}" class="label" style="font-size:15px;fill:#9aa4af">${O.buyP}</text>
@@ -1885,6 +3023,8 @@ class HestiaFlowCard extends HTMLElement {
       chSvg = `<rect x="40" y="2" width="920" height="${CHH - 8}" rx="18" fill="#0e1114" stroke="#3a4048" stroke-width="2"/>
         <text x="500" y="46" text-anchor="middle" class="ctitle">${G.title}</text>
         ${rp(60, 130, G.h6, "6h")}${rp(202, 140, G.h24, "24h")}${rp(354, 150, G.d7, "7d")}
+        <g class="mo-open" style="cursor:pointer"><rect x="770" y="68" width="170" height="38" rx="12" fill="#13281d" stroke="#38d27a" stroke-width="2"/><text x="855" y="93" text-anchor="middle" style="fill:#7dffb0;font:700 16px sans-serif">${V12.month}</text></g>
+        <g class="cmp-open" style="cursor:pointer"><rect x="520" y="68" width="240" height="38" rx="12" fill="#13281d" stroke="#38d27a" stroke-width="2"/><text x="640" y="93" text-anchor="middle" style="fill:#7dffb0;font:700 16px sans-serif">${V12.cmp}</text></g>
         ${body}`;
     }
 
@@ -1909,7 +3049,18 @@ class HestiaFlowCard extends HTMLElement {
          </g>`
       : `<text x="500" y="${ty + 56}" text-anchor="middle" class="sub">${L.noTurbo}</text>`;
 
-    const leftH0 = (yc - 8) + (H - yb + 8) + (oil ? OH - 8 : 0);
+    let xtSvg = "";
+    if (xt.length) {
+      const xw = (880 - 20 * (xt.length - 1)) / xt.length;
+      xtSvg = `<rect x="40" y="2" width="920" height="${XH - 8}" rx="18" fill="#0e1114" stroke="#3a4048" stroke-width="2"/>` + xt.map((b, i) => {
+        const x = 60 + i * (xw + 20);
+        return `<rect x="${x}" y="16" width="${xw}" height="${XH - 36}" rx="12" fill="#14181d" stroke="#2c323a" stroke-width="2"/>
+          <text x="${x + xw / 2}" y="46" text-anchor="middle" class="sub">${b.l}</text>
+          <text x="${x + xw / 2}" y="${XH - 38}" text-anchor="middle" style="fill:${b.col};font:700 34px 'Courier New',monospace">${b.v === null ? "--" : b.v.toFixed(1) + "°"}</text>`;
+      }).join("");
+    }
+
+    const leftH0 = (yc - 8) + (H - yb + 8) + (oil ? OH - 8 : 0) + XH;
     const rightH0 = (cmp ? CH - 8 : 0) + (sch ? SH : 0) + (chOn ? CHH : 0);
     const leftH = Math.max(leftH0, rightH0);
     const asp = c.fit_height === false ? 100 : (2000 / leftH) * (roomsL.length ? 1.15 : 1);
@@ -1997,6 +3148,10 @@ class HestiaFlowCard extends HTMLElement {
         .rm .rt { font:700 34px 'Courier New',monospace; color:var(--rc); text-shadow:0 0 12px color-mix(in srgb,var(--rc) 55%,transparent); }
         .rm .rx { display:flex; justify-content:center; gap:10px; font:600 12px sans-serif; color:#8b949e; min-height:16px; }
         .rm .rx .low { color:#ff4d3a; }
+        .rm.tv { cursor:pointer; }
+        .rm .rv { margin-top:4px; font:700 13px 'Courier New',monospace; color:#ffb347; letter-spacing:.5px; }
+        .rm .rv.on { color:#ff7a45; text-shadow:0 0 8px rgba(255,122,69,.6); }
+        .rm .rv.off { color:#8b949e; }
         @container (min-width:1100px) {
           .mid { display:flex; flex-direction:column; flex:0 0 clamp(120px,13%,200px); align-self:stretch; }
           .rooms-wrap { display:flex; flex-direction:column; flex:1; }
@@ -2047,6 +3202,7 @@ class HestiaFlowCard extends HTMLElement {
               ${trio2}
               ${consumers}
             </svg>
+            ${xt.length ? `<svg class="blk b-xtra" viewBox="0 0 1000 ${XH}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet">${bg(0, XH)}${xtSvg}</svg>` : ""}
             <svg class="blk b-ctl" viewBox="0 ${yb - 8} 1000 ${H - yb + 8}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet">
               ${bg(yb - 8, H - yb + 8)}
               ${relays}
@@ -2074,6 +3230,8 @@ class HestiaFlowCard extends HTMLElement {
     const wy = window.scrollY, hOld = this.offsetHeight;
     if (hOld > 0) this.style.minHeight = hOld + "px";
     this.shadowRoot.innerHTML = htmlOut;
+    this._xmasApply();
+    this._wxApply();
     const back = () => { scr.forEach((x) => { if (Math.abs(x[0].scrollTop - x[1]) > 1) x[0].scrollTop = x[1]; }); if (Math.abs(window.scrollY - wy) > 1) window.scrollTo(window.scrollX, wy); };
     back();
     requestAnimationFrame(() => { back(); this.style.minHeight = ""; });
@@ -2194,6 +3352,11 @@ class HestiaFlowCard extends HTMLElement {
       });
     }
 
+    this.shadowRoot.querySelectorAll(".mo-open").forEach((g) => g.addEventListener("click", () => this._winOpen("month")));
+    this.shadowRoot.querySelectorAll(".cmp-open").forEach((g) => g.addEventListener("click", () => this._winOpen("cmp")));
+    this.shadowRoot.querySelectorAll(".hist-open").forEach((g) => g.addEventListener("click", () => this._winOpen("buy")));
+    this.shadowRoot.querySelectorAll(".rm[data-trv]").forEach((el) => el.addEventListener("click", () => this._winOpen("trv", parseInt(el.getAttribute("data-trv"), 10))));
+
     const btn = this.shadowRoot.getElementById("turbo");
     if (btn) {
       btn.addEventListener("click", () => {
@@ -2207,6 +3370,134 @@ class HestiaFlowCard extends HTMLElement {
   }
 }
 
+
+// ---------- v1.2.0: επεξεργαστής με οδηγό «Τι έχεις στο σπίτι σου;» ----------
+const LFC_WZ = {
+  el: {
+    title: "🧭 Τι έχεις στο σπίτι σου;", sub: "Διάλεξε. Από κάτω βλέπεις τι θα εμφανιστεί. Μετά διάλεξε τα ονόματα των αισθητήρων σου.",
+    auto: "Αυτά τα βλέπει μόνη της η κάρτα από όσα βάλεις παρακάτω:",
+    sOut: "Αισθητήρα εξωτερικής θερμοκρασίας", sCl: "Θερμοστάτη χώρου (climate)", sSup: "Αισθητήρες εξαγωγής / εισαγωγής", sRel: "Ρελέ για λέβητα / Turbo",
+    swRad: "Σώματα", swBoi: "Μπόιλερ ζεστού νερού", swOil: "Ντεπόζιτο πετρελαίου και κόστος", swUf: "Ενδοδάπεδα θέρμανση (θέλει τρίοδη βάνα ανάμιξης)", swSch: "Πρόγραμμα ωρών", swChart: "Γράφημα και «Μήνας»", swComp: "Αντιστάθμιση (καμπύλη νερού)",
+    yes: "ΘΑ ΕΜΦΑΝΙΣΤΕΙ", no: "ΔΕΝ ΘΑ ΕΜΦΑΝΙΣΤΕΙ",
+    pBase: "Σχέδιο λέβητα με θερμοκρασίες", pCl: "Θερμοστάτης (πάτας και ρυθμίζεις)", pRad: "Σώματα", pBoi: "Μπόιλερ", pTurbo: "Κουμπί Turbo", pUf: "Ενδοδάπεδα", pComp: "Αντιστάθμιση και κουμπιά ρελέ", pOil: "Πάνελ πετρελαίου και κόστους (θέλει τους βοηθούς)", pSch: "Πρόγραμμα ωρών (θέλει τους βοηθούς)", pChart: "Γράφημα και κουμπί «Μήνας»", pBox: "Επιπλέον κουτιά θερμοκρασίας: {n}",
+    nCl: "Θερμοστάτης: βάλε climate", nSup: "Θερμοκρασίες νερού: βάλε εξαγωγή / εισαγωγή", nComp: "Αντιστάθμιση: χρειάζεται ρελέ 6", nTurbo: "Turbo: χρειάζεται ρελέ 7 ή διακόπτη Turbo",
+    form: "Αισθητήρες και ρυθμίσεις",
+  },
+  en: {
+    title: "🧭 What do you have at home?", sub: "Choose. Below you see what will appear. Then pick the names of your sensors.",
+    auto: "The card sees these by itself from what you fill in below:",
+    sOut: "Outdoor temperature sensor", sCl: "Room thermostat (climate)", sSup: "Supply / return sensors", sRel: "Relays for boiler / Turbo",
+    swRad: "Radiators", swBoi: "Hot-water tank", swOil: "Oil tank and cost", swUf: "Underfloor heating (needs a 3-way mixing valve)", swSch: "Time schedule", swChart: "Chart and \"Month\"", swComp: "Compensation (water curve)",
+    yes: "WILL APPEAR", no: "WILL NOT APPEAR",
+    pBase: "Boiler drawing with temperatures", pCl: "Thermostat (tap and adjust)", pRad: "Radiators", pBoi: "Hot-water tank", pTurbo: "Turbo button", pUf: "Underfloor", pComp: "Compensation and relay buttons", pOil: "Oil cost panel (needs the helpers)", pSch: "Time schedule (needs the helpers)", pChart: "Chart and \"Month\" button", pBox: "Extra temperature boxes: {n}",
+    nCl: "Thermostat: set a climate", nSup: "Water temperatures: set supply / return", nComp: "Compensation: needs relay 6", nTurbo: "Turbo: needs relay 7 or a Turbo switch",
+    form: "Sensors and settings",
+  },
+  de: {
+    title: "🧭 Was haben Sie zu Hause?", sub: "Wählen. Unten sehen Sie, was erscheint. Danach die Sensor-Namen wählen.",
+    auto: "Das erkennt die Karte selbst aus Ihren Angaben unten:",
+    sOut: "Außentemperatur-Sensor", sCl: "Raumthermostat (climate)", sSup: "Vor- / Rücklaufsensoren", sRel: "Relais für Kessel / Turbo",
+    swRad: "Heizkörper", swBoi: "Warmwasserspeicher", swOil: "Öltank und Kosten", swUf: "Fußbodenheizung (braucht ein 3-Wege-Mischventil)", swSch: "Zeitplan", swChart: "Diagramm und \"Monat\"", swComp: "Kompensation (Wasserkurve)",
+    yes: "WIRD ANGEZEIGT", no: "WIRD NICHT ANGEZEIGT",
+    pBase: "Kesselbild mit Temperaturen", pCl: "Thermostat (antippen und einstellen)", pRad: "Heizkörper", pBoi: "Warmwasserspeicher", pTurbo: "Turbo-Knopf", pUf: "Fußboden", pComp: "Kompensation und Relais-Knöpfe", pOil: "Ölkosten-Panel (braucht die Helfer)", pSch: "Zeitplan (braucht die Helfer)", pChart: "Diagramm und Knopf \"Monat\"", pBox: "Zusätzliche Temperaturfelder: {n}",
+    nCl: "Thermostat: climate eintragen", nSup: "Wassertemperaturen: Vor- / Rücklauf eintragen", nComp: "Kompensation: braucht Relais 6", nTurbo: "Turbo: braucht Relais 7 oder Turbo-Schalter",
+    form: "Sensoren und Einstellungen",
+  },
+};
+const LFC_WZCSS = `
+  :host{display:block}
+  .wz{border-radius:18px;padding:16px;margin-bottom:16px;background:linear-gradient(135deg,#2a1710,#140b07);border:1px solid #7a4a2a;color:#ffe9d6;font-family:'Segoe UI',Roboto,sans-serif}
+  .wz h3{margin:0;text-align:center;font-size:20px;color:#fff3e4}
+  .wz .sb{margin:4px 0 12px;text-align:center;font-size:13px;color:#d9b79c}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:560px){.cols{grid-template-columns:1fr}}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:7px;border-radius:12px;border:1px solid #6a4128;background:rgba(0,0,0,.25);font-size:14px;cursor:pointer;user-select:none}
+  .row.off{color:#a58a78}
+  .row.st{cursor:default;opacity:.95}
+  .tg{flex:none;width:42px;height:24px;border-radius:12px;background:#4a3a31;position:relative;transition:.15s}
+  .tg::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.15s}
+  .on .tg{background:#ff7a1a}.on .tg::after{left:21px}
+  .au{font-size:12px;color:#d9b79c;margin:6px 2px 8px}
+  .sum{border-radius:14px;padding:12px 14px;background:#0f1d14;border:1px solid #2f6b45;font-size:14px}
+  .sum h4{margin:8px 0 6px;font-size:11px;letter-spacing:2px;color:#7dd6a0}.sum h4:first-child{margin-top:0}
+  .sum .ok{color:#e9fff0;margin:3px 0}.sum .no{color:#9aa79f;margin:3px 0}
+  .fh{margin:6px 2px 8px;font-size:14px;font-weight:600;color:var(--primary-text-color,#e6edf3)}
+`;
+class HestiaFlowCardEditor extends HTMLElement {
+  constructor() { super(); this._config = {}; this.attachShadow({ mode: "open" }); }
+  set hass(h) { this._hass = h; if (this._form) this._form.hass = h; }
+  setConfig(c) {
+    this._config = Object.assign({}, c || {});
+    if (!this._built) this._build();
+    else this._refresh();
+  }
+  _W() { return LFC_WZ[lfcLang(this._hass)] || LFC_WZ.en; }
+  _emit(cfg) {
+    this._config = cfg;
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: cfg }, bubbles: true, composed: true }));
+    this._refresh();
+  }
+  _build() {
+    this._built = true;
+    const sr = this.shadowRoot;
+    sr.innerHTML = `<style>${LFC_WZCSS}</style><div class="wz"></div><div class="fh"></div><div class="ff"></div>`;
+    const f = document.createElement("ha-form");
+    f.hass = this._hass;
+    const schema = HestiaFlowCard.getConfigForm();
+    f.schema = schema.schema.filter((g) => g.name !== "lfc_level0");
+    f.computeLabel = schema.computeLabel;
+    f.computeHelper = schema.computeHelper;
+    f.addEventListener("value-changed", (e) => { e.stopPropagation(); this._emit(Object.assign({}, e.detail.value)); });
+    sr.querySelector(".ff").appendChild(f);
+    this._form = f;
+    this._refresh();
+  }
+  _state() {
+    const c = this._config || {};
+    const set = (k) => !!c[k];
+    const boxes = ["box_boiler", "box_radiators", "box_floor", "flue_entity"].filter(set).length;
+    const rel = set("relay6") || set("relay7") || set("turbo_entity");
+    return {
+      st: { out: set("outdoor_temp"), cl: set("climate_entity"), sup: set("supply_temp") && set("return_temp"), rel: rel },
+      sw: { rad: c.has_radiators !== false, boi: c.has_boiler !== false, oil: c.show_oil !== false, uf: c.has_underfloor === true, sch: c.show_schedule !== false, chart: c.show_chart !== false, comp: c.show_compensation !== false },
+      rel: rel, turbo: set("relay7") || set("turbo_entity"), boxes: boxes,
+    };
+  }
+  _refresh() {
+    const sr = this.shadowRoot, W = this._W(), S = this._state();
+    if (this._form) this._form.data = this._config;
+    const wz = sr.querySelector(".wz");
+    if (!wz) return;
+    const stRow = (k, lbl) => `<div class="row st ${S.st[k] ? "on" : "off"}"><span>${lbl}</span><span class="tg"></span></div>`;
+    const swRow = (k, lbl) => `<div class="row ${S.sw[k] ? "on" : "off"}" data-k="${k}"><span>${lbl}</span><span class="tg"></span></div>`;
+    const yes = [W.pBase], no = [];
+    if (S.st.cl) yes.push(W.pCl); else no.push(W.nCl);
+    if (!S.st.sup) no.push(W.nSup);
+    if (S.sw.rad) yes.push(W.pRad);
+    if (S.sw.boi) { yes.push(W.pBoi); if (S.turbo) yes.push(W.pTurbo); else no.push(W.nTurbo); }
+    if (S.sw.uf) yes.push(W.pUf);
+    if (S.sw.comp && S.rel) yes.push(W.pComp); else if (S.sw.comp) no.push(W.nComp);
+    if (S.sw.oil) yes.push(W.pOil);
+    if (S.sw.sch) yes.push(W.pSch);
+    if (S.sw.chart) yes.push(W.pChart);
+    if (S.boxes) yes.push(W.pBox.replace("{n}", String(S.boxes)));
+    const offs = [["rad", W.swRad], ["boi", W.swBoi], ["oil", W.pOil.replace(/ \(.*\)/, "")], ["uf", W.pUf], ["sch", W.pSch.replace(/ \(.*\)/, "")], ["chart", W.pChart], ["comp", W.pComp]];
+    offs.forEach((o) => { if (!S.sw[o[0]]) no.push(o[1]); });
+    wz.innerHTML = `<h3>${W.title}</h3><div class="sb">${W.sub}</div><div class="cols"><div>
+      ${["rad", "boi", "oil", "uf", "sch", "chart", "comp"].map((k) => swRow(k, W["sw" + k.charAt(0).toUpperCase() + k.slice(1)])).join("")}
+      <div class="au">${W.auto}</div>${stRow("out", W.sOut)}${stRow("cl", W.sCl)}${stRow("sup", W.sSup)}${stRow("rel", W.sRel)}
+      </div><div class="sum"><h4>${W.yes}</h4>${yes.map((x) => `<div class="ok">✔ ${x}</div>`).join("")}${no.length ? `<h4>${W.no}</h4>${no.map((x) => `<div class="no">✖ ${x}</div>`).join("")}` : ""}</div></div>`;
+    sr.querySelector(".fh").textContent = W.form;
+    wz.querySelectorAll("[data-k]").forEach((el) => el.addEventListener("click", () => {
+      const k = el.getAttribute("data-k"), c = Object.assign({}, this._config);
+      const map = { rad: "has_radiators", boi: "has_boiler", oil: "show_oil", uf: "has_underfloor", sch: "show_schedule", chart: "show_chart", comp: "show_compensation" };
+      c[map[k]] = !S.sw[k];
+      this._emit(c);
+    }));
+  }
+}
+if (!customElements.get("hestia-flow-card-editor")) customElements.define("hestia-flow-card-editor", HestiaFlowCardEditor);
+
 if (!customElements.get("hestia-flow-card")) {
   customElements.define("hestia-flow-card", HestiaFlowCard);
 }
@@ -2217,4 +3508,4 @@ if (!window.customCards.some((x) => x.type === "hestia-flow-card")) window.custo
   description: "Heating boiler, hot-water tank, radiators, underfloor, 3-way valves and Turbo - el / en / de",
   preview: false,
 });
-console.info("%c HESTIA-FLOW-CARD %c v1.1.0 · by Mouxritsa and Claude ", "background:#ff3fd8;color:#000;font-weight:700", "background:#222;color:#fff");
+console.info("%c HESTIA-FLOW-CARD %c v1.2.0 · by Mouxritsa and Claude ", "background:#ff3fd8;color:#000;font-weight:700", "background:#222;color:#fff");

@@ -1,5 +1,5 @@
 # ======================================================================
-#  Hestia Flow Card - OIL COST panel  (v1.0.0)
+#  Hestia Flow Card - OIL COST panel  (v1.0.0, purchase history added in v1.2.0)
 #  Made by Mouxritsa together with Claude
 # ======================================================================
 #  WHAT IT DOES
@@ -98,6 +98,14 @@ input_number:
 #       avg: "{{ states('input_number.hestia_oil_avg_price') | float(0) }}"
 #   - condition: template
 #     value_template: "{{ lit > 0 and pr > 0 }}"
+#   # v1.2.0: write the purchase into the history (needs input_text.hestia_oil_history, see 10-history-and-compare.yaml).
+#   # If you do not want the purchase window, you can leave this step out.
+#   - action: input_text.set_value
+#     continue_on_error: true
+#     target:
+#       entity_id: input_text.hestia_oil_history
+#     data:
+#       value: "{% set h = now().strftime('%y%m%d') ~ '|' ~ (lit | round(0) | int) ~ '|' ~ (pr | round(3)) ~ ';' ~ states('input_text.hestia_oil_history') %}{{ (h[:250].rsplit(';', 1)[0] ~ ';') if h | length > 250 else h }}"
 #   - action: input_number.set_value
 #     target:
 #       entity_id: input_number.hestia_oil_avg_price

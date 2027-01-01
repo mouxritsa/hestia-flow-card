@@ -1,0 +1,86 @@
+# ======================================================================
+#  Hestia Flow Card - DAYS OF OIL, CONTINUOUS-RUN ALERT, WEEKLY SUMMARY (v1.2.0)
+#  Made by Mouxritsa together with Claude
+# ======================================================================
+#  WHAT IT DOES
+#   1) A weekly counter of burner hours (used by the Sunday summary).
+#   2) A phone notification when the burner runs non-stop for 6 hours.
+#   3) A Sunday summary at 20:00: burner hours, litres, cost, days of oil left.
+#
+#  NEEDS (see 10-history-and-compare.yaml, part C)
+#   - sensor.hestia_burner_flag   (template: 1 when the burner burns, 0 when not)
+#   - sensor.hestia_burner_hours  (helper "Integral" of the flag, in hours)
+#   - The oil helpers of 6-oil-cost.yaml (input_number.hestia_oil_gph,
+#     input_number.hestia_oil_avg_price, input_number.hestia_oil_stock)
+#   - Replace notify.mobile_app_YOUR_PHONE with your own phone service
+#     (Developer tools > Actions, type "notify.mobile_app" to see it).
+#
+#  The card shows the same alert by itself (option burner_max_hours).
+#  This file only adds the PHONE message. Every part is optional.
+# ======================================================================
+
+
+# ----------------------------------------------------------------------
+# 1) configuration.yaml  -  weekly burner hours
+#    (if you already have a "utility_meter:" section, add only the part inside)
+# ----------------------------------------------------------------------
+utility_meter:
+  hestia_burner_hours_week:
+    source: sensor.hestia_burner_hours
+    cycle: weekly
+
+
+# ----------------------------------------------------------------------
+# 2) automations.yaml  -  add the two automations below
+#    (or Settings > Automations > three dots > Edit in YAML)
+# ----------------------------------------------------------------------
+- id: hestia_burner_continuous
+  alias: "Hestia: burner runs non-stop"
+  description: "A phone message when the burner has been burning for 6 hours without a stop."
+  triggers:
+    - trigger: template
+      value_template: "{{ states('sensor.hestia_burner_flag') | float(0) > 0 }}"
+      for:
+        hours: 6
+  actions:
+    - action: notify.mobile_app_YOUR_PHONE
+      data:
+        title: "Boiler"
+        message: "The burner has been running for 6 hours without a stop. Please check."
+  mode: single
+
+- id: hestia_weekly_summary
+  alias: "Hestia: weekly summary"
+  description: "Every Sunday at 20:00: burner hours, litres, cost and days of oil left."
+  triggers:
+    - trigger: time
+      at: "20:00:00"
+  conditions:
+    - condition: template
+      value_template: "{{ now().weekday() == 6 }}"
+  actions:
+    - variables:
+        h: "{{ states('sensor.hestia_burner_hours_week') | float(0) }}"
+        gph: "{{ states('input_number.hestia_oil_gph') | float(0) }}"
+        price: "{{ states('input_number.hestia_oil_avg_price') | float(0) }}"
+        stock: "{{ states('input_number.hestia_oil_stock') | float(0) }}"
+        litres: "{{ (h * gph * 3.785) | round(0) }}"
+        per_day: "{{ litres / 7 }}"
+    - action: notify.mobile_app_YOUR_PHONE
+      data:
+        title: "Boiler - this week"
+        message: >-
+          Burner: {{ h | round(1) }} hours, about {{ litres | int }} L, {{ (litres * price) | round(2) }}.
+          {% if stock > 0 and per_day > 0.5 -%}
+          In the tank {{ stock | round(0) | int }} L, enough for about {{ (stock / per_day) | round(0) | int }} days.
+          {%- endif %}
+  mode: single
+
+
+# ----------------------------------------------------------------------
+# 3) IN THE CARD (editor, group 6 and 7, or YAML)
+# ----------------------------------------------------------------------
+# type: custom:hestia-flow-card
+# burner_hours_entity: sensor.hestia_burner_hours
+# oil_days_window: 14
+# burner_max_hours: 6

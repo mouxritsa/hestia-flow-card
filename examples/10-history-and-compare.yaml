@@ -1,0 +1,103 @@
+# ======================================================================
+#  Hestia Flow Card - MONTH, PURCHASES and SEASON COMPARISON  (v1.2.0)
+#  Made by Mouxritsa together with Claude
+# ======================================================================
+#  WHAT IT DOES
+#  1) "Month" window (button on the chart): burner hours, ignitions, litres, litres per degree-day,
+#     cost and flue-gas temperature for every day. It needs the history of Home Assistant.
+#  2) "Purchases" window (button in the oil panel): the list of your oil purchases and the total of the season.
+#  3) "Compare" window (button on the chart): litres per degree-day, this season against the last one,
+#     month by month, and a dot for every day (outdoor temperature -> consumption), with the indoor temperature.
+#     To keep the numbers for YEARS it needs a "burner hours" sensor (part C).
+#  Every part is OPTIONAL and independent. Without a part, only that window is poorer - nothing breaks.
+#
+#  YAML RULE: a file may contain each top-level key (recorder:, input_text:, template:) only ONCE.
+#  If you already have it, add the new items UNDER it. Never paste a second "recorder:".
+#  After changing configuration.yaml: Developer tools > YAML > Check configuration, then RESTART
+#  Home Assistant (the recorder and the new sensors need a full restart).
+# ======================================================================
+
+
+# ----------------------------------------------------------------------
+# A) KEEP THE HISTORY FOR 35 DAYS  ->  configuration.yaml
+#    Home Assistant keeps only 10 days by default, so the "Month" window would be mostly empty.
+#    35 days make the database a little bigger (usually a few tens of MB).
+# ----------------------------------------------------------------------
+recorder:
+  purge_keep_days: 35
+
+
+# ----------------------------------------------------------------------
+# B) THE FIELD FOR THE PURCHASE HISTORY  ->  configuration.yaml (under your existing input_text: if you have it)
+#    The script of 6-oil-cost.yaml (part B there) writes every purchase into it.
+#    It holds about the last 15 purchases (255 characters). Do NOT change the name hestia_oil_history.
+# ----------------------------------------------------------------------
+input_text:
+  hestia_oil_history:
+    name: "Hestia: oil purchase history"
+    max: 255
+    initial: ""
+
+
+# ----------------------------------------------------------------------
+# C) THE BURNER-HOURS SENSOR (for the "Compare" window)  - 2 steps
+#
+#    C1) A sensor that is 1 while the boiler burns and 0 otherwise  ->  configuration.yaml
+#        (under your existing "template:" if you have it; the rule is the same as the card's:
+#         relay 6 ON and the house asks for heat, or relay 7 / Turbo ON).
+#        If you have a REAL burner sensor (flame, current), use it instead, for example:
+#        state: "{{ 1 if is_state('binary_sensor.YOUR_FLAME', 'on') else 0 }}"
+#        Replace every YOUR_... with your own entity.
+# ----------------------------------------------------------------------
+template:
+  - sensor:
+      - name: "Hestia burner flag"
+        unique_id: hestia_burner_flag
+        state_class: measurement
+        state: >
+          {{ 1 if ((is_state('binary_sensor.YOUR_HEATING_DEMAND', 'on')
+                    and is_state('switch.YOUR_RELAY_6', 'on'))
+                   or is_state('switch.YOUR_RELAY_7_TURBO', 'on')) else 0 }}
+
+# ----------------------------------------------------------------------
+#    C2) The total hours - made with the MOUSE (this is the safest way):
+#        Settings > Devices & services > HELPERS > Create helper > "Integral sensor".
+#          Name:               Hestia burner hours      (exactly like this -> sensor.hestia_burner_hours)
+#          Input sensor:       Hestia burner flag
+#          Integration method: Left Riemann sum
+#          Precision:          3
+#          Metric prefix:      none
+#          Time unit:          Hours
+#        Home Assistant keeps the statistics of this sensor for years.
+#        Check in Developer tools > States that the unit of sensor.hestia_burner_hours is  h  (hours).
+#        The sensor counts only from the moment you create it. Last season cannot be added afterwards.
+# ----------------------------------------------------------------------
+
+
+# ----------------------------------------------------------------------
+# D) IN THE CARD (editor, group 6, or YAML)
+# ----------------------------------------------------------------------
+# type: custom:hestia-flow-card
+# burner_hours_entity: sensor.hestia_burner_hours   # for the "Compare" window
+# chart_room_entity: sensor.YOUR_ROOM_SENSOR        # indoor temperature (a sensor keeps long-term statistics, a thermostat does not)
+# degree_day_base: 18                               # 18 is the usual base; lower it if the sun heats your house at 16
+# cycles_per_hour: 5                                # alert when the burner starts more than 5 times in one hour (0 = off)
+# box_boiler: sensor.YOUR_BOILER_TEMP               # extra temperature boxes (shown only when set)
+# box_radiators: sensor.YOUR_RADIATORS_TEMP
+# box_floor: sensor.YOUR_FLOOR_TEMP
+# flue_entity: sensor.YOUR_FLUE_TEMP                # flue-gas box
+# christmas: true                                   # garland, snow - only from 1 December to 6 January
+# oil_days_window: 14                               # days of oil left = tank litres / average use of the last 14 days (0 = old estimate)
+# burner_max_hours: 6                               # banner when the burner runs non-stop this many hours (0 = off)
+# weather_effects: true                             # rain, snow, fog, clouds, rare gentle lightning over the card
+# night_dim: auto                                   # off | auto (after sunset) | on
+# night_dim_level: 70                               # 40 - 95, brightness while dimmed
+# room1_trv: climate.YOUR_RADIATOR_VALVE            # radiator valve for room 1 (room1_trv ... room8_trv)
+
+
+# ----------------------------------------------------------------------
+# E) NOTE - the litres are an ESTIMATE
+#    litres = burner hours x nozzle (GPH) x 3.785. The card uses the GPH that is set NOW for all the old days.
+#    If you change the burner or the nozzle, the old litres are calculated again with the new number
+#    and will be wrong. Before you change it, take a picture of the "litres per degree-day" tiles.
+# ----------------------------------------------------------------------
