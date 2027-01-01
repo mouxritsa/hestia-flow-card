@@ -11,6 +11,20 @@
   <img src="docs/preview-full.png" alt="Hestia Flow Card v1.2.0 on a wide screen: boiler, controls and oil cost on the left; compensation, time schedule and temperature chart on the right" width="100%">
 </p>
 
+<p align="center"><b>✨ New in v1.2.0</b></p>
+<p align="center">
+  <img src="docs/preview-oil-days.png" alt="Days of oil left and the date it runs out" width="48%">
+  <img src="docs/preview-price.png" alt="Price per litre chart" width="48%">
+</p>
+<p align="center">
+  <img src="docs/preview-night.png" alt="Night theme: the card dims after sunset" width="48%">
+  <img src="docs/preview-weather-rain.png" alt="Weather effects: rain over the card" width="48%">
+</p>
+<p align="center">
+  <img src="docs/preview-wizard.png" alt="The guide in the editor: What do you have at home? Choose, and on the right you see what will appear" width="40%">
+</p>
+<p align="center"><sub>The new guide in the editor: choose what you have at home, and on the right you see what will appear on the card.</sub></p>
+
 <p align="center">
   <img src="docs/preview-heating.gif" alt="Heating: boiler burning, hot water going to the radiators, compensation panel" width="48%">
   <img src="docs/preview-turbo.gif" alt="Turbo: the valve turns to the hot-water tank" width="48%">
