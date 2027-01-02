@@ -36,7 +36,9 @@ input_text:
   hestia_oil_history:
     name: "Hestia: oil purchase history"
     max: 255
-    initial: ""
+    # IMPORTANT: do NOT add "initial:" here. Home Assistant would empty the field at every restart
+    # and the whole purchase history would be lost. (If you copied an older version of this file
+    # that had  initial: ""  , delete that line and restart Home Assistant.)
 
 
 # ----------------------------------------------------------------------
