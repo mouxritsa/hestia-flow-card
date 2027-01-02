@@ -3,6 +3,28 @@
   Hestia Flow Card
 </h1>
 
+# v1.2.100 – fix for the purchase history
+
+**Only one example file changed. The card itself (`hestia-flow-card.js`) is exactly the same as in v1.2.0.**
+
+## What was wrong
+The example file `examples/10-history-and-compare.yaml` (v1.2.0) created the helper `hestia_oil_history` with the line `initial: ""`.
+Because of that line, Home Assistant **empties the purchase history at every restart**, and the button 📜 Purchases shows an empty list.
+
+## What to do if you copied the helper from v1.2.0
+1. In your `configuration.yaml`, under `input_text:` → `hestia_oil_history:` delete the line `initial: ""`.
+2. Restart Home Assistant (Settings → System → Restart).
+3. From now on the history is kept after restarts.
+
+Old purchases may still be in the history of Home Assistant: open **History**, pick `input_text.hestia_oil_history`, find the last day that had text, copy the value and write it back with **Developer tools → Actions → `input_text.set_value`**.
+
+If you created the helper from **Settings → Devices & services → Helpers**, you are not affected.
+
+## Changed
+- `examples/10-history-and-compare.yaml`: removed `initial: ""` and added a warning comment.
+
+Sorry for the mistake.
+
 **Version v1.2.0** · A full-screen, animated flow card for a **heating boiler** in Home Assistant.
 
 🇬🇷 **Ελληνικός οδηγός / Greek guide: [README.el.md](README.el.md)**
